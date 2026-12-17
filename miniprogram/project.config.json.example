@@ -5,7 +5,7 @@
   "libVersion": "3.11.1",
   "projectname": "Health Assistant",
   "setting": {
-    "urlCheck": false,
+    "urlCheck": true,
     "es6": true,
     "enhance": true,
     "postcss": true,
@@ -25,7 +25,24 @@
     },
     "useCompilerModule": true,
     "userConfirmedUseCompilerModuleSwitch": false,
-    "minifyWXML": true
+    "minifyWXML": true,
+    "minifyWXSS": true
+  },
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "docs" },
+      { "type": "folder", "value": "tests" },
+      { "type": "folder", "value": "tasks" },
+      { "type": "folder", "value": "scripts" },
+      { "type": "folder", "value": ".claude" },
+      { "type": "folder", "value": ".githooks" },
+      { "type": "folder", "value": "images/icons" },
+      { "type": "file", "value": "images/convert_icons.py" },
+      { "type": "file", "value": "images/convert_icons.sh" },
+      { "type": "file", "value": "project.config.json.example" },
+      { "type": "glob", "value": "**/*.md" },
+      { "type": "glob", "value": "images/*.svg" }
+    ]
   },
   "condition": {},
   "editorSetting": {

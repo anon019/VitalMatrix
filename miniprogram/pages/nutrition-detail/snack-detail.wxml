@@ -1,0 +1,75 @@
+<view class="snack-page">
+  <view wx:if="{{!uploadState || analysisStatus !== 'processing'}}" class="snack-heading">
+    <image wx:if="{{!imageLoadFailed && (localPhoto || meal.photo_path || openingCard.thumbnail_path)}}"
+           class="snack-photo" mode="aspectFill" src="{{localPhoto || meal.photo_path || openingCard.thumbnail_path}}"
+           binderror="onImageError" bindtap="previewHero" aria-label="加餐照片" />
+    <text class="snack-title" bindlongpress="{{localPhoto ? 'showAnalysisTiming' : ''}}">本次加餐</text>
+    <text class="snack-time">{{mealTimeFormatted || openingCard.meal_time_formatted}}</text>
+  </view>
+  <view class="snack-sheet">
+    <view wx:if="{{loading}}" class="snack-empty">正在读取加餐记录…</view>
+    <view wx:elif="{{loadError}}" class="snack-empty">
+      <text>{{loadError}}</text>
+      <button class="snack-retry" bindtap="retryLoad">重新加载</button>
+    </view>
+    <view wx:elif="{{analysisStatus === 'failed'}}" class="snack-empty">
+      <text>照片已保存，未能识别加餐内容</text>
+      <button class="snack-retry" bindtap="retryLoad">刷新结果</button>
+    </view>
+    <view wx:elif="{{uploadState === 'upload_error'}}" class="snack-empty">
+      <text>{{uploadError}}</text>
+      <button class="snack-retry" bindtap="retryUpload">重新上传</button>
+    </view>
+    <view wx:elif="{{analysisStatus === 'processing'}}" class="snack-empty">
+      <text>{{coreTimedOut ? '识别结果还未同步' : uploadState === 'compressing' || uploadState === 'uploading' ? '正在记录加餐…' : preview ? '正在生成加餐评价…' : '正在识别加餐…'}}</text>
+      <text wx:if="{{analysisElapsedText && !uploadState}}" class="recognition-elapsed">已用时 {{analysisElapsedText}}</text>
+      <view wx:if="{{previewFoodList.length}}" class="estimate-food-pills">
+        <text wx:for="{{previewFoodList}}" wx:key="index" class="estimate-food-pill">{{item}}</text>
+      </view>
+      <text wx:if="{{preview.calories && preview.calories !== '—'}}" class="snack-preview">初估 {{preview.calories}} 千卡</text>
+      <button wx:if="{{coreTimedOut}}" class="snack-retry" bindtap="retryLoad">刷新结果</button>
+    </view>
+    <block wx:else>
+      <view wx:if="{{!meal.snack.items.length}}" class="snack-empty">未填写加餐明细</view>
+      <view class="snack-item" wx:for="{{meal.snack.items}}" wx:key="index">
+        <view wx:if="{{item.kind !== 'food' || imageLoadFailed || !(localPhoto || meal.photo_path)}}"
+              class="snack-icon snack-{{item.kind}}" aria-hidden="true"></view>
+        <view class="snack-product">
+          <text class="snack-name">{{item.name}}</text>
+          <text wx:if="{{item.brand}}" class="snack-brand">{{item.brand}}</text>
+          <text wx:if="{{item.note}}" class="snack-brand">{{item.note}}</text>
+        </view>
+        <view wx:if="{{item.grams}}" class="snack-amount">
+          <text wx:if="{{meal.snack.estimated}}" class="snack-approx">约</text><text>{{item.grams}}</text><text class="snack-unit">g</text>
+        </view>
+      </view>
+      <view wx:if="{{meal.snack.totals.length}}" class="snack-totals">
+        <view class="snack-metric" wx:for="{{meal.snack.totals}}" wx:key="label">
+          <text>{{item.label}}</text>
+          <text class="snack-value">{{item.value}} {{item.unit}}</text>
+        </view>
+      </view>
+    </block>
+  </view>
+  <view wx:if="{{meal.snack.notes}}" class="snack-notes">
+    <view class="snack-note-heading">
+      <text class="snack-notes-label">备注</text>
+      <button wx:if="{{meal.snack.training}}" class="snack-original" bindtap="toggleSnackNote">{{meal.snack.training.expanded ? '收起原文' : '查看原文'}}</button>
+    </view>
+    <block wx:if="{{meal.snack.training && !meal.snack.training.expanded}}">
+      <view class="snack-note-line">
+        <text class="snack-note-key">训练</text>
+        <view class="snack-note-copy">
+          <text>{{meal.snack.training.workout}}</text>
+          <text class="snack-note-meta">{{meal.snack.training.time}}{{meal.snack.training.zones ? '  ·  ' + meal.snack.training.zones : ''}}</text>
+        </view>
+      </view>
+      <view class="snack-note-line">
+        <text class="snack-note-key">练后</text>
+        <text class="snack-note-copy">{{meal.snack.training.intake}}</text>
+      </view>
+    </block>
+    <text wx:else class="snack-note-raw" user-select>{{meal.snack.notes}}</text>
+  </view>
+  <button wx:if="{{meal && analysisStatus !== 'processing'}}" class="snack-delete" hover-class="snack-delete-pressed" bindtap="deleteMeal">删除这条记录</button>
+</view>

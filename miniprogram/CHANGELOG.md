@@ -2,6 +2,175 @@
 
 All notable changes to this mini program will be documented in this file.
 
+## [0.6.6] - 2026-12-17
+
+- Switch meal capture to [optimistic detail navigation](docs/releases/2026-12-17-v0.6.6.md) immediately after photo selection, with local hero preview, four-step live upload/vision/evaluation progress, inline upload retry and `1280px` (`78` quality) client compression.
+- Streamline meal status polling with HTTP/2, bounded `4000 ms` waits, progressive vision preview cards, incremental recipe updates that preserve active tabs, concurrent processing-meal watches, idle prefetch for thumbnails 4–10 and fixed header contrast, category dots, dynamic score styling and sticky tabs.
+- Accelerate startup and tab switches via an in-memory auth session cache, `600 ms` login route probe cap, synchronous SWR first paint across Today/Trends/AI/Settings, `600 s` recommendation reuse and research subpackage preload.
+- Upgrade the AI tab with a header regenerate trigger, three-stage thinking banner, collapsible data-completeness summary, category-accented action cards and quick follow-up chat; fix Home radar clipping with animated drawing, batch Trends section mounting and remove per-keystroke `setData` in Settings and journal forms.
+
+## [0.6.3] - 2026-12-15
+
+- Add [local supplement illustrations](docs/releases/2026-12-15-v0.6.3.md) to recent meals and snack details. Combined entries show both products. Split synchronized workout notes into training and post-workout rows with an option to view the original.
+
+## [0.6.2] - 2026-12-15
+
+- Use [snack details](docs/releases/2026-12-15-v0.6.2.md) for historical and new snacks, including photos with legacy scores or recipes. Keep recognition status, estimates and retry controls in the compact layout.
+
+## [0.6.1] - 2026-12-15
+
+- Show recorded portions and available totals on a dedicated [snack detail view](docs/releases/2026-12-15-v0.6.1.md). Skip analysis cards, recipe polling and poster controls for manual supplements.
+- Preserve the existing detail link, deletion confirmation and photo analysis for photographed snacks.
+
+## [0.6.0] - 2026-12-14
+
+- Reduce Today and Trends transfers with optional mobile views. Avoid hidden chart work, align long ranges to recent dates and show empty series explicitly.
+- Start a meal detail read on tap. Keep the selected card visible and display an early nutrition estimate while the full analysis finishes.
+- Watch active analysis and recipe jobs with bounded reads. The client can consume updated details in the same response, with a fallback for older servers.
+- Reuse recent dated AI recommendations and guard new results against older responses. Keep the user in control of generation.
+- Prioritize the settings profile, distinguish stored device records from live checks and avoid sending a full draft to the view on every input event.
+- Load smaller device and quality views, expand details on demand and append only new journal rows.
+- Bound the memory cache, isolate login and date changes, discard superseded reads and provide a retry if data changes repeatedly while a page opens.
+- Trim unused and superseded styles in all six main package pages.
+- Keep incomplete and failed analyses visible without resending uploads. Ignore updates for another meal. If the current meal finishes without a usable detail object, fetch that detail separately.
+- Keep read failures recoverable when a device check is interrupted. A stored connection and a live verification have distinct display states.
+
+See the [0.6.0 notes and verification steps](docs/releases/2026-12-14-v0.6.0.md) and the [release index](docs/releases/README.md).
+
+## [0.5.9] - 2026-12-14
+
+- Use a dedicated HTTPS origin for reads, then allow verified connections to carry uploads and media. Preserve the original read deadline when WeChat rejects a domain. Avoid resending uploads and generation requests on a transport error.
+- Expose the selected read route and photo analysis timings in the development and trial builds.
+- Keep transient startup failures separate from an explicit WeChat domain rejection. Resume direct reads with a bounded backoff and retain the existing origin while recovering.
+- Reuse same-day totals from a prepared meal list. Allow either complete response to finish the first view, including when the other request times out.
+- Keep same-session previews visible while refreshing older preloads. Preserve opted-in previews on a failed pull to refresh and defer below-screen downloads while choosing or uploading a photo.
+- Allow signed media to recover on the original host, bound automatic poster refreshes and stop the upload timer when a previously completed meal comes back immediately.
+- Let the detail page wait briefly for a preview or completion. Apply a matching result directly and retain the detail request for older servers.
+
+## [0.5.8] - 2026-12-14
+
+- Accept compact meal previews from either authenticated first-page response. Validate pagination, match late previews by ID and omit duplicate images when scrolling.
+- Add an opt-in local preview cache for the first three cards within a single day and login. Keep old records visibly marked during refresh failures.
+- Reuse the temporary image and completed analysis on return from a new upload. Guard session changes during compression, upload, list refresh and detail polling.
+- Avoid an unavailable object-rest runtime helper observed in WeChat DevTools.
+
+## [0.5.7] - 2026-12-13
+
+- Reduce the first-page preview payload and let the existing daily request return early text on a cold visit. Use a single bounded list retry after a transient failure.
+- Defer remote thumbnails until near the viewport, with a signed fallback for unavailable previews.
+- Retry failed sections independently. Preserve successful records, pagination and the original freshness window.
+
+## [0.5.6] - 2026-12-13
+
+- Let authenticated foreground visits prepare recent meals independently of dashboard completion. Request HTTP/2 for dashboard and eligible meal reads.
+- Reuse ready previews in a single initial view update and finish images below the first three by index. Check session, day and revision before applying results.
+- Measure initial text, fresh results and image callbacks separately. Use a metadata check after an ambiguous photo upload response, including gateway errors 520, 522 and 524.
+
+## [0.5.5] - 2026-12-13
+
+- Render recent meal text independently of the image batch. Reuse one first-page read from Today when available, apply late images by meal ID and use first-page coverage when supplied.
+- Prevent stale pagination, summary responses and login recovery from overwriting a newer meal list.
+- Show local meal loading timings on long press in trial and development builds.
+
+## [0.5.4] - 2026-12-13
+
+- Show compact meal images with the list, keep the first three eager and fall back to signed thumbnails. Reuse previews in memory only.
+- Bring back a small camera and album button.
+- Format goal and training text into sections, remove fixed duplicate training advice and support longer edits.
+
+## [0.5.3] - 2026-12-13
+
+- Show photo upload progress and optional preliminary food estimates before the full evaluation is ready. Separate recognition from recipe polling.
+- Load compact history cards, show recent text while refreshing and enable pagination as soon as the list arrives.
+- Allow one timeout retry within the original time budget for read-only history and summaries. Skip unnecessary JPEG compression and reconcile uncertain upload responses with a read-only list lookup.
+
+## [0.5.2] - 2026-12-12
+
+- Show five nutrition averages together, switch charts locally and support expanding all metrics. Reuse chart calculations and enable native intersection observation.
+- Prioritize immediate dashboard and AI content, compact meal capture, and show the running channel and version in Settings.
+- Keep private content hidden during sign-in recovery. Reuse valid sessions, coalesce retries, and distinguish failed data requests from sign-in errors.
+
+## [0.5.1] - 2026-12-12
+
+- Move the journal helpers and shared research styles to the research subpackage. Keep the same page URLs, storage keys and API contracts.
+
+## [0.5.0] - 2026-12-12
+
+### Changed
+- Use authenticated, same-day view snapshots and send only changed view fields. Defer dashboard detail nodes and offscreen trend series.
+- Prioritize daily status and actions. Render meal capture and profile data independently of secondary requests.
+- Keep period selection, labels and results consistent during rapid switching. Avoid request fan-out when the gateway fails or rate limits apply.
+
+### Fixed
+- Keep the last valid view when refreshing fails and display a retry action.
+- Distinguish missing deep sleep from a recorded zero. Avoid false alerts when no sleep data is available.
+- Preserve profile and goal drafts during refresh and keep list cards visible with reduced motion enabled.
+
+## [0.4.4] - 2026-11-01
+
+### Fixed
+- Follow independent `recipes_status` throughout detailed-recipe polling, readiness, retry and poster gating, with legacy status fallback.
+- Continue polling when a completed status is followed by a pending detail response; refresh timed-out details on page return.
+- Present detailed menus as the completed plan, with full derived summaries or original historical tips available in a separate, labeled disclosure.
+
+### Verified
+- The updated authenticated meal response exposes extended nutrient totals and daily progress; no additional client nutrient mapping or second portion conversion is required.
+- Keep intake confirmation removed and health-journal flows intact. No automatic completeness flags or backend changes.
+
+## [0.4.3] - 2026-11-01
+
+### Removed
+- Nutrition intake-completeness confirmation/revocation UI, dedicated observer and upload invalidation hooks.
+- Data Quality confirmation and reconfirmation notices.
+
+### Preserved
+- Health-journal entry/editing, food capture, recorded-intake statistics and existing historical records.
+- Backend API and research semantics are unchanged; missing confirmation is never replaced with an automatic complete flag.
+
+## [0.4.2] - 2026-11-01
+
+### Fixed
+- Normalize today/next-day meal prefixes with either spaces or colons, keeping menu titles clean and date labels visible.
+- Add actual meal-detail pull refresh with failure feedback and guaranteed spinner cleanup.
+- Distinguish original brief tips from separately generated detailed menus while retaining all content.
+
+### Verification
+- Ten meal-detail contract cases and existing UI regression pass; WeChat template/style compilation passes.
+- Read-only live response inspection confirms missing extended nutrients are absent from both meal/item DTOs and nested AI fields. No backend changes or production writes.
+
+## [0.4.1] - 2026-11-01
+
+### Added
+- Personal-intake food rows and a three-column, twelve-metric nutrition grid with optional micronutrients.
+- Full management assessment and priority-ordered actions, with independent daily calorie/protein progress and phase-goal reference copy.
+
+### Fixed
+- Prefer meal totals over item sums, label partial sums, preserve real zeroes and show unknown values as `—`.
+- Keep portion assumptions and estimate notes fully visible, without applying a second shared-meal conversion.
+- Preserve the backend structure score, all existing analysis sections, and simultaneous future meal tips and recipes; never count unrecorded whey.
+
+### Validation
+- Eight meal-detail contract cases and five existing regression suites pass; WeChat WXML/WXSS compilation and real historical meal rendering verified.
+- Local implementation only; no backend change, reanalysis, upload or publication.
+
+## [0.4.0] - 2026-10-16
+
+### Added
+- Data Sources with live Oura connection checks, fresh clipboard authorization links and guarded manual 7/30-day sync.
+- Data Quality with catalog coverage, device capabilities, units, dirty dates and bounded visible-page daily-state polling.
+- Structured health records for weight, blood pressure, water, caffeine, fatigue, symptoms, medication, supplements and lifestyle events.
+- Durable journal operation IDs for exact-content retries, paged history and append-only corrections with conflict recovery.
+- Explicit daily nutrition coverage confirmation/revocation and immediate local invalidation after meal changes.
+
+### Fixed
+- Distinguish missing nutrition values from zero and label recorded intake as AI estimates.
+- Suppress queued fact resubmission and stop research polling on page hide/unload.
+- Add unified data-source navigation while retaining existing Polar sync controls.
+
+### Validation
+- Six automated test suites, all JavaScript/JSON checks and installed WeChat WXML/WXSS compiler checks.
+- Live authenticated and physical-device acceptance remain pending; no WeChat upload or public release performed.
+
 ## [0.3.15] - 2026-09-06
 
 ### Performance

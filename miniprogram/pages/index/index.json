@@ -1,6 +1,10 @@
 {
   "navigationBarTitleText": "今日",
   "enablePullDownRefresh": true,
-  "backgroundColor": "#F5F5F5",
-  "backgroundTextStyle": "dark"
+  "backgroundColor": "#EEF3F1",
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "radar-chart": "/components/radar-chart/radar-chart",
+    "glossary-modal": "/components/glossary-modal/glossary-modal"
+  }
 }

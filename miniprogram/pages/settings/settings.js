@@ -1,15 +1,66 @@
+const { getResearchCatalog, openResearch } = require('../../utils/research.js')
+const { deviceTime } = require('../../utils/research-view.js')
+const { updateView, loadWithSnapshot } = require('../../utils/view-state.js')
 // pages/settings/settings.js
 const { getUserInfo, updateUserInfo, getPolarAuthStatus, syncPolarData, clearAllCache, clearCache } = require('../../utils/request.js')
 const config = require('../../utils/config.js')
+const mealImages = require('../../utils/meal-images.js')
 const { clearPersistentBusinessCache } = require('../../utils/auth.js')
-const { showPageAuthFailure, loadPageAfterAuthentication, retryPageAuthentication } = require('../../utils/page-auth.js')
+const { writeSnapshot, snapshotVersion } = require('../../utils/swr-cache.js')
+const PROFILE_KEY = 'settings:profile'
+const { showPageAuthFailure, retryPageAuthentication, resumePage, needsRefresh, loadView } = require('../../utils/page-auth.js')
+
+// 只整理阅读视图。编辑时从逻辑层保留的原文取值，避免将排版或列表标记写回服务端。
+function goalRows(value) {
+  const lines = []
+  let line = ''
+  let depth = 0
+  for (const char of String(value || '')) {
+    if ('(（[【'.includes(char)) depth++
+    if (')）]】'.includes(char) && depth) depth--
+    line += char
+    if (char === '\n' || (!depth && '；;。'.includes(char))) {
+      if (line.trim()) lines.push(line.trim())
+      line = ''
+    }
+  }
+  if (line.trim()) lines.push(line.trim())
+
+  return lines.map((source, id) => {
+    const heading = /^#{1,6}\s+/.test(source)
+    const text = source.replace(/^(?:#{1,6}|[-*•])\s+/, '')
+    const numbered = /^\d{1,2}(?:[、)）]|\.(?!\d))/.test(text)
+    // 仅强调行首短标签，时间、比例等数字中的冒号保持原样。
+    const parts = text.split(/(^[^：:，,。*]{1,15}[^\d：:，,。*][：:]|\*\*[^*]+\*\*)/).filter(Boolean).map((part, index) => {
+      const marked = /^\*\*[^*]+\*\*$/.test(part)
+      const strong = marked || (index === 0 && /[：:]$/.test(part))
+      return { id: index, strong, text: marked ? part.slice(2, -2) : part }
+    })
+    return { id, heading, bullet: lines.length > 1 && !heading && !numbered, parts }
+  })
+}
+
+function goalSections(profile) {
+  return [
+    { title: '我的健康目标', rows: goalRows(profile.health_goal) },
+    { title: '训练方案', rows: goalRows(profile.training_plan) }
+  ]
+}
 
 Page({
+  openDataSources() { openResearch('data-sources') },
+  openDataQuality() { openResearch('data-quality') },
+  openHealthJournal() { openResearch('health-journal') },
   data: {
     loading: true,
     authError: '',
-    userInfo: {},
+    loadError: '',
+    hasContent: false,
     polarAuth: null,
+    polarRecord: null,
+    polarDeferred: false,
+    polarLoading: true,
+    polarUnavailable: false,
     hrMax: null,
     restingHr: null,
     weight: null,
@@ -23,8 +74,7 @@ Page({
     profileWeight: '',
     editingProfile: false,
     savingProfile: false,
-    healthGoal: '降脂心血管健康优化',
-    trainingPlan: 'Zone2 55分钟 + Zone4-5 2分钟',
+    goalSections: [],
     goalDraft: '',
     planDraft: '',
     editingGoal: false,
@@ -36,8 +86,9 @@ Page({
       zone4: { min: 148, max: 167 },
       zone5: { min: 167, max: 185 }
     },
-    apiUrl: config.API_BASE_URL,
-    appVersion: config.APP_VERSION
+    channelLabel: config.CHANNEL_LABEL,
+    appVersion: config.APP_VERSION,
+    localMealPreviews: false
   },
 
   onLoad() {
@@ -45,40 +96,66 @@ Page({
     this._isActive = true
     this._hasShownOnce = false
     const now = new Date()
-    this.setData({ maxBirthDate: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` })
+    const maxBirthDate = String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0')
+    this.data.maxBirthDate = maxBirthDate
+    return loadWithSnapshot(this, PROFILE_KEY, profile => {
+      this.setData({ maxBirthDate, ...(profile ? this.profileView(profile) : {}) })
+    }, () => this.loadData({ silent: true }))
+  },
 
-    loadPageAfterAuthentication(this, () => this.loadData({ silent: true }))
+  onHide() {
+    this._visible = false
+    this.stopPolarObserver()
   },
 
   onShow() {
+    this._visible = true
+    updateView(this, { localMealPreviews: mealImages.localEnabled() })
     if (!this._hasShownOnce) {
       this._hasShownOnce = true
-      const app = getApp()
-      if (!this._hasLoadedOnce && app.globalData.isLoggedIn) {
-        this.loadData({ silent: true })
+      if (this._profile && this.data.polarLoading && typeof wx.createIntersectionObserver === 'function') {
+        this._polarStartedFromSnapshot = true
+        this.loadPolarRecord()
       }
       return
     }
 
-    const lastRefresh = wx.getStorageSync('settingsLastRefresh')
+    if (this.onLoginSuccess()) return
+    const lastRefresh = this._lastRefresh
     const now = Date.now()
     const app = getApp()
-    if (app.globalData.isLoggedIn && (!lastRefresh || now - lastRefresh > 5 * 60 * 1000)) {
+    if (app.globalData.isLoggedIn && (!lastRefresh || needsRefresh(this) || this.data.loadError || now - lastRefresh > 5 * 60 * 1000)) {
       this.loadData({ silent: true })
+    } else if (this._pendingPolarRecord) {
+      this.loadPolarRecord()
+    } else {
+      this.observePolarCard()
     }
   },
 
   onUnload() {
     this._isActive = false
+    this.onHide()
   },
 
   /**
    * 登录成功回调（由 app.js 调用）
    */
   onLoginSuccess() {
-    console.log('设置页面：收到登录成功通知')
-    if (this._isActive) this.setData({ authError: '' })
+    if (!resumePage(this)) return false
     this.loadData({ silent: true })
+    return true
+  },
+
+  resetSessionState() {
+    this._pendingPolarRecord = false
+    this._polarStartedFromSnapshot = false
+    this.stopPolarObserver()
+    this._profile = null
+    this._weightDraft = undefined
+    this._goalDraft = this._planDraft = ''
+    this._profileRevision = (this._profileRevision || 0) + 1
+    this._polarRevision = (this._polarRevision || 0) + 1
   },
 
   onAuthFailure(error) {
@@ -92,10 +169,11 @@ Page({
   /**
    * 下拉刷新
    */
+  retryLoad() { return this.loadData() },
+
   onPullDownRefresh() {
-    clearCache('/api/v1/user/profile')
-    clearCache('/api/v1/polar/status')
-    this.loadData({ silent: false }).then(() => {
+    if (this.data.authError) return this.retryAuthentication().finally(() => wx.stopPullDownRefresh())
+    return this.loadData({ silent: false }).finally(() => {
       wx.stopPullDownRefresh()
     })
   },
@@ -104,78 +182,110 @@ Page({
    * 加载数据
    */
   loadData(options = {}) {
-    if (this._loadPromise) {
-      return this._loadPromise
-    }
+    return loadView(this, PROFILE_KEY, options)
+  },
 
-    const loadPromise = this.performLoadData(options).finally(() => {
-      if (this._loadPromise === loadPromise) {
-        this._loadPromise = null
+  // 首屏复用设备目录。只有接近设备卡片、主动检查或下拉刷新才联系 Polar。
+  async loadPolarRecord() {
+    this._pendingPolarRecord = false
+    const revision = this._polarRevision = (this._polarRevision || 0) + 1
+    // 记录和实时检查独立启动。卡片已可见时，实时结果优先，目录慢或失败不阻塞。
+    updateView(this, {
+      polarDeferred: true, polarLoading: false, polarUnavailable: false, polarAuth: null
+    }, () => this.observePolarCard())
+    try {
+      const result = await getResearchCatalog('sources')
+      if (!this._isActive || revision !== this._polarRevision) return
+      const polar = result?.connections?.polar
+      const active = polar?.active ?? polar?.connected
+      const last = polar?.last_sync_at || polar?.last_sync_time
+      const record = typeof active === 'boolean' ? { active, lastSync: deviceTime(last) } : null
+      updateView(this, { polarRecord: record })
+    } catch (error) {
+      if (this._isActive && revision === this._polarRevision) {
+        updateView(this, { polarRecord: null })
       }
-    })
+    }
+  },
 
-    this._loadPromise = loadPromise
-    return loadPromise
+  stopPolarObserver() {
+    this._polarObserver?.disconnect()
+    this._polarObserver = null
+  },
+
+  observePolarCard() {
+    if (!this._isActive || !this._visible || this._polarObserver || !this.data.hasContent || !this.data.polarDeferred) return
+    try {
+      const observer = this._polarObserver = wx.createIntersectionObserver(this)
+      observer.relativeToViewport({ bottom: 320 }).observe('#polar-card', result => {
+        if (this._polarObserver === observer && this._visible && result.intersectionRatio > 0) {
+          this.loadPolarStatus(false)
+        }
+      })
+    } catch (error) {
+      this.loadPolarStatus(false)
+    }
+  },
+
+  checkPolar() {
+    if (!this.data.polarLoading) return this.loadPolarStatus(true)
+  },
+
+  async loadPolarStatus(force) {
+    this._pendingPolarRecord = false
+    this.stopPolarObserver()
+    updateView(this, { polarDeferred: false, polarLoading: true, polarUnavailable: false, ...(force ? { polarRecord: null } : {}) })
+    const revision = this._polarRevision = (this._polarRevision || 0) + 1
+    try {
+      const polarAuth = await getPolarAuthStatus(force)
+      if (this._isActive && revision === this._polarRevision) {
+        updateView(this, {
+          polarAuth: polarAuth?.connected === true ? { last_sync_time: deviceTime(polarAuth.last_sync_time) } : null,
+          polarLoading: false,
+          polarUnavailable: typeof polarAuth?.connected !== 'boolean' || /^检查失败/.test(polarAuth.message || '')
+        })
+      }
+    } catch (error) {
+      if (this._isActive && revision === this._polarRevision) {
+        updateView(this, { polarLoading: false, polarUnavailable: true })
+      }
+    }
   },
 
   async performLoadData(options = {}) {
-    const { silent = false } = options
-    const shouldShowLoading = !this._hasLoadedOnce || !silent
+    const { silent = false, force = !silent, current } = options
+    const revision = this._profileRevision || 0
+    const shouldShowLoading = !this._hasLoadedOnce && !this.data.loading
 
     if (shouldShowLoading) {
       this.setData({ loading: true })
     }
 
     try {
-      // 并行请求
-      const [userInfo, polarAuth] = await Promise.all([
-        // 用户资料是设置页的核心数据，失败时不能用默认值伪装成真实配置。
-        getUserInfo(),
-        getPolarAuthStatus().catch(err => {
-          console.warn('获取Polar授权状态失败:', err)
-          return null
-        })
-      ])
+      // 首次进入先让资料独占连接，设备目录等资料上屏后再读。手动刷新仍并行检查。
+      const deferRecord = !force && typeof wx.createIntersectionObserver === 'function'
+      const deviceRevision = this._polarRevision
+      const deviceStarted = this._polarStartedFromSnapshot
+      this._polarStartedFromSnapshot = false
+      const profile = getUserInfo(force)
+      if (!deferRecord) this.loadPolarStatus(force)
+      const userInfo = await profile
+      if (!current() || revision !== (this._profileRevision || 0)) return false
+      if (!userInfo || typeof userInfo !== 'object') throw new Error('资料暂不可用')
 
-      console.log('设置数据加载完成')
-
-      const hrMax = userInfo?.hr_max || 185
-      const zoneRanges = this.calculateZoneRanges(hrMax)
-      const gender = userInfo?.gender || ''
-      const birthDate = userInfo?.birth_year && userInfo?.birth_month
-        ? `${userInfo.birth_year}-${String(userInfo.birth_month).padStart(2, '0')}`
-        : ''
-      const healthGoal = userInfo?.health_goal || '降脂心血管健康优化'
-      const trainingPlan = userInfo?.training_plan || 'Zone2 55分钟 + Zone4-5 2分钟'
-
-      if (!this._isActive) return
-      this.setData({
-        userInfo: userInfo || {},
-        polarAuth,
-        hrMax,
-        restingHr: userInfo?.resting_hr || null,
-        weight: userInfo?.weight || null,
-        vo2max: userInfo?.vo2max || null,
-        genderIndex: this.data.genderOptions.indexOf(gender),
-        profileGender: gender,
-        profileBirthDate: birthDate,
-        profileAgeText: this.calculateAgeText(userInfo?.birth_year, userInfo?.birth_month),
-        profileWeight: userInfo?.weight != null ? String(userInfo.weight) : '',
-        healthGoal,
-        trainingPlan,
-        goalDraft: healthGoal,
-        planDraft: trainingPlan,
-        zoneRanges,
-        loading: false
+      const view = this.profileView(userInfo)
+      this.cacheProfile(userInfo)
+      updateView(this, view, () => {
+        if (!deferRecord || deviceStarted || !current() || this._polarRevision !== deviceRevision) return
+        if (this._visible) this.loadPolarRecord()
+        else this._pendingPolarRecord = true
       })
       this._hasLoadedOnce = true
-      wx.setStorageSync('settingsLastRefresh', Date.now())
+      this._lastRefresh = Date.now()
+      return true
     } catch (error) {
-      console.error('加载数据失败:', error)
-      if (!this._isActive) return
-      if (shouldShowLoading) {
-        this.setData({ loading: false })
-      }
+      if (!current() || revision !== (this._profileRevision || 0)) return false
+      updateView(this, { loading: false, loadError: this._hasLoadedOnce ? '更新失败，已保留上次设置' : '设置暂时无法加载' })
 
       if (!silent || !this._hasLoadedOnce) {
         wx.showToast({
@@ -183,7 +293,72 @@ Page({
           icon: 'none'
         })
       }
+      return false
     }
+  },
+
+  profileView(userInfo) {
+    const hrMax = userInfo?.hr_max || 185
+    const zoneRanges = this.calculateZoneRanges(hrMax)
+    const gender = userInfo?.gender || ''
+    const birthDate = userInfo?.birth_year && userInfo?.birth_month
+      ? `${userInfo.birth_year}-${String(userInfo.birth_month).padStart(2, '0')}`
+      : ''
+    this.rememberProfile(userInfo)
+    return {
+      hrMax,
+      restingHr: userInfo?.resting_hr || null,
+      weight: userInfo?.weight || null,
+      vo2max: userInfo?.vo2max || null,
+      ...(this.data.editingProfile ? {} : {
+        genderIndex: this.data.genderOptions.indexOf(gender),
+        profileGender: gender,
+        profileBirthDate: birthDate,
+        profileAgeText: this.calculateAgeText(userInfo?.birth_year, userInfo?.birth_month),
+        profileWeight: userInfo?.weight != null ? String(userInfo.weight) : '',
+      }),
+      goalSections: goalSections(userInfo),
+      zoneRanges,
+      hasContent: true,
+      loadError: '',
+      loading: false
+    }
+  },
+
+  cacheProfile(profile) {
+    if (!this._viewLoginAt) return
+    const snapshot = {}
+    for (const key of ['hr_max', 'resting_hr', 'weight', 'vo2max', 'gender', 'birth_year',
+      'birth_month', 'health_goal', 'training_plan']) {
+      if (profile[key] != null) snapshot[key] = profile[key]
+    }
+    writeSnapshot(PROFILE_KEY, snapshot, this._viewLoginAt)
+  },
+
+  // 原文、内部标识和营养目标无需随页面渲染重复传输。
+  rememberProfile(profile) {
+    this._profile = profile
+    if (profile.nutrition_targets) getApp().globalData.nutritionTargets = profile.nutrition_targets
+  },
+
+  async persistProfile(changes) {
+    const loginAt = this._viewLoginAt
+    const result = await updateUserInfo(changes, loginAt)
+    if (loginAt && (loginAt !== this._viewLoginAt || loginAt !== getApp().globalData.loginAt)) {
+      throw new Error('登录已更新，请刷新资料')
+    }
+    this._profileRevision = (this._profileRevision || 0) + 1
+    clearCache('/api/v1/user/profile')
+    const saved = { ...this._profile, ...changes }
+    // 仅合并本次修改的字段，避免并行保存资料和目标时相互覆盖。
+    for (const key of Object.keys(changes)) {
+      if (result?.[key] !== undefined) saved[key] = result[key]
+    }
+    if (result?.nutrition_targets) saved.nutrition_targets = result.nutrition_targets
+    this._loadVersion = snapshotVersion(PROFILE_KEY)
+    this.cacheProfile(saved)
+    this.rememberProfile(saved)
+    return saved
   },
 
   /**
@@ -223,16 +398,19 @@ Page({
   },
 
   startProfileEdit() {
+    this._weightDraft = this.data.profileWeight
     this.setData({ editingProfile: true })
   },
 
   cancelProfileEdit() {
-    const userInfo = this.data.userInfo || {}
+    this._weightDraft = undefined
+    const userInfo = this._profile || {}
     const gender = userInfo.gender || ''
     this.setData({
       editingProfile: false,
       genderIndex: this.data.genderOptions.indexOf(gender),
       profileGender: gender,
+      profileAgeText: this.calculateAgeText(userInfo.birth_year, userInfo.birth_month),
       profileBirthDate: userInfo.birth_year && userInfo.birth_month
         ? `${userInfo.birth_year}-${String(userInfo.birth_month).padStart(2, '0')}`
         : '',
@@ -253,12 +431,12 @@ Page({
   },
 
   onWeightInput(event) {
-    this.setData({ profileWeight: event.detail.value })
+    this._weightDraft = event.detail.value
   },
 
   async saveProfile() {
     if (this.data.savingProfile) return
-    const weight = Number(this.data.profileWeight)
+    const weight = Number(this._weightDraft ?? this.data.profileWeight)
     if (!this.data.profileGender || !this.data.profileBirthDate || !weight) {
       wx.showToast({ title: '请完整填写个人资料', icon: 'none' })
       return
@@ -271,24 +449,17 @@ Page({
     const [birthYear, birthMonth] = this.data.profileBirthDate.split('-').map(Number)
     this.setData({ savingProfile: true })
     try {
-      await updateUserInfo({
+      const saved = await this.persistProfile({
         gender: this.data.profileGender,
         birth_year: birthYear,
         birth_month: birthMonth,
         weight
       })
-      clearCache('/api/v1/user/profile')
-      const userInfo = {
-        ...this.data.userInfo,
-        gender: this.data.profileGender,
-        birth_year: birthYear,
-        birth_month: birthMonth,
-        weight
-      }
+      if (!this._isActive) return
       this.setData({
-        userInfo,
-        weight,
-        profileAgeText: this.calculateAgeText(birthYear, birthMonth),
+        weight: saved.weight,
+        profileWeight: String(saved.weight),
+        profileAgeText: this.calculateAgeText(saved.birth_year, saved.birth_month),
         editingProfile: false,
         savingProfile: false
       })
@@ -301,53 +472,47 @@ Page({
   },
 
   startGoalEdit() {
-    this.setData({
-      editingGoal: true,
-      goalDraft: this.data.healthGoal,
-      planDraft: this.data.trainingPlan
-    })
+    this._goalDraft = this._profile?.health_goal || ''
+    this._planDraft = this._profile?.training_plan || ''
+    this.setData({ editingGoal: true, goalDraft: this._goalDraft, planDraft: this._planDraft })
   },
 
   cancelGoalEdit() {
-    this.setData({
-      editingGoal: false,
-      goalDraft: this.data.healthGoal,
-      planDraft: this.data.trainingPlan
-    })
+    this._goalDraft = this._planDraft = ''
+    this.setData({ editingGoal: false, goalDraft: '', planDraft: '' })
   },
 
   onGoalInput(event) {
-    this.setData({ goalDraft: event.detail.value })
+    // 原生输入框已经显示最新文字，避免每按一次键再把整段文字发回去。
+    this._goalDraft = event.detail.value
   },
 
   onPlanInput(event) {
-    this.setData({ planDraft: event.detail.value })
+    this._planDraft = event.detail.value
   },
 
   async saveGoalSettings() {
     if (this.data.savingGoal) return
 
-    const healthGoal = String(this.data.goalDraft || '').trim()
-    const trainingPlan = String(this.data.planDraft || '').trim()
-    if (!healthGoal || !trainingPlan) {
+    const goalDraft = this._goalDraft ?? this.data.goalDraft
+    const planDraft = this._planDraft ?? this.data.planDraft
+    if (!goalDraft.trim() || !planDraft.trim()) {
       wx.showToast({ title: '请填写健康目标和训练方案', icon: 'none' })
       return
     }
 
     this.setData({ savingGoal: true })
     try {
-      await updateUserInfo({ health_goal: healthGoal, training_plan: trainingPlan })
-      clearCache('/api/v1/user/profile')
+      const changes = { health_goal: goalDraft, training_plan: planDraft }
+      const saved = await this.persistProfile(changes)
+      if (!this._isActive) return
+      this._goalDraft = this._planDraft = ''
       this.setData({
-        healthGoal,
-        trainingPlan,
+        goalSections: goalSections(saved),
+        goalDraft: '',
+        planDraft: '',
         editingGoal: false,
-        savingGoal: false,
-        userInfo: {
-          ...this.data.userInfo,
-          health_goal: healthGoal,
-          training_plan: trainingPlan
-        }
+        savingGoal: false
       })
       wx.showToast({ title: '目标已同步', icon: 'success' })
     } catch (error) {
@@ -379,6 +544,16 @@ Page({
    * 同步Polar数据
    */
   async syncPolarData() {
+    if (this._syncing) return
+    this._syncing = true
+    try {
+      await this.confirmPolarSync()
+    } finally {
+      this._syncing = false
+    }
+  },
+
+  async confirmPolarSync() {
     const result = await wx.showModal({
       title: '同步数据',
       content: '确定要立即同步Polar训练数据吗？这可能需要几秒钟。',
@@ -402,7 +577,8 @@ Page({
       clearCache('/api/v1/polar/status')
       clearCache('/api/v1/training')
 
-      await this.loadData({ silent: true })
+      // 同步不改变个人资料，仅刷新设备状态。
+      this.loadPolarStatus(true)
       wx.hideLoading()
 
       wx.showToast({
@@ -450,10 +626,7 @@ Page({
     wx.showLoading({ title: '保存中...' })
 
     try {
-      await updateUserInfo({ hr_max: newHrMax })
-
-      console.log('最大心率更新成功:', newHrMax)
-      clearCache('/api/v1/user/profile')
+      await this.persistProfile({ hr_max: newHrMax })
 
       // 重新计算Zone区间
       const zoneRanges = this.calculateZoneRanges(newHrMax)
@@ -478,6 +651,15 @@ Page({
         icon: 'none'
       })
     }
+  },
+
+  toggleMealPreviews(event) {
+    try {
+      mealImages.setLocalEnabled(event.detail.value)
+    } catch {
+      wx.showToast({ title: '保存失败，请重试', icon: 'none' })
+    }
+    this.setData({ localMealPreviews: mealImages.localEnabled() })
   },
 
   /**
@@ -524,7 +706,7 @@ Page({
 
     try {
       clearAllCache()
-      await this.loadData({ silent: true })
+      if (!await this.loadData({ silent: true, force: true })) throw new Error('加载失败')
 
       wx.hideLoading()
 

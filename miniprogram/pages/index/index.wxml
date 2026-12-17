@@ -4,37 +4,43 @@
     <view class="auth-recovery-icon">↻</view>
     <text class="auth-recovery-title">健康数据暂时无法连接</text>
     <text class="auth-recovery-copy">{{authError}}</text>
-    <button class="auth-recovery-button" bindtap="retryAuthentication">重试</button>
+    <button class="auth-recovery-button" bindtap="retryAuthentication" loading="{{authRetrying}}" disabled="{{authRetrying}}">{{authRetrying ? '连接中' : '重新连接'}}</button>
   </view>
 
+  <view class="refresh-notice" wx:if="{{loadError && !authError}}">
+    <text>{{loadError}}</text>
+    <button bindtap="retryLoad">重试</button>
+  </view>
+
+  <block wx:if="{{!authError && (!loadError || hasContent)}}">
   <!-- ========== 今日首屏：单一主状态 + 关键行动 ========== -->
-  <view class="health-hero" hidden="{{authError}}">
+  <view class="health-hero">
     <view class="hero-greeting">
       <view class="greeting-info">
         <text class="greeting-text">{{greeting}}</text>
         <text class="greeting-date">{{todayDateFull}}</text>
       </view>
       <view class="hero-sync-state">
-        <view class="sync-dot"></view>
-        <text>健康数据</text>
+        <view class="sync-dot {{loadError || fromSnapshot || healthLoading ? 'pending' : ''}}"></view>
+        <text>{{healthLoading ? '正在读取' : (loadError || fromSnapshot ? '上次数据' : readAt + ' 读取')}}</text>
       </view>
     </view>
 
     <!-- 状态骨架屏：形状与真实卡片一致，避免加载跳动 -->
-    <view class="today-status-card status-skeleton" hidden="{{!healthLoading}}">
+    <view class="today-status-card status-skeleton" wx:if="{{healthLoading}}">
       <view class="status-skeleton-copy">
-        <view class="skeleton-line skeleton-line-short skeleton-animate"></view>
-        <view class="skeleton-line skeleton-line-title skeleton-animate"></view>
-        <view class="skeleton-line skeleton-line-body skeleton-animate"></view>
+        <view class="skeleton-line skeleton-line-short vm-shimmer"></view>
+        <view class="skeleton-line skeleton-line-title vm-shimmer"></view>
+        <view class="skeleton-line skeleton-line-body vm-shimmer"></view>
       </view>
-      <view class="status-skeleton-score skeleton-animate"></view>
+      <view class="status-skeleton-score vm-shimmer"></view>
       <view class="status-skeleton-metrics">
-        <view class="status-skeleton-metric skeleton-animate" wx:for="{{[1,2,3]}}" wx:key="index"></view>
+        <view class="status-skeleton-metric vm-shimmer" wx:for="{{[1,2,3]}}" wx:key="index"></view>
       </view>
     </view>
 
     <!-- 准备度是唯一主分数，睡眠与心率降级为判断依据 -->
-    <view class="today-status-card status-enter" hidden="{{healthLoading}}">
+    <view class="today-status-card" wx:else>
       <view class="status-main-row">
         <view class="status-copy">
           <view class="status-kicker">
@@ -46,7 +52,7 @@
           <text class="status-summary" wx:if="{{healthSummary}}">{{healthSummary}}</text>
         </view>
 
-        <view class="primary-score" aria-label="准备度 {{readinessData.score || 0}} 分">
+        <view class="primary-score" aria-label="准备度 {{readinessData.score || '暂无'}}">
           <view class="primary-score-track"></view>
           <view class="primary-score-progress {{readinessLevel}}" style="{{readinessData.scoreStyle}}"></view>
           <view class="primary-score-center">
@@ -68,7 +74,7 @@
           <text class="support-label">HRV</text>
           <view class="support-value-row">
             <text class="support-value">{{readinessData.hrv || '--'}}</text>
-            <text class="support-unit" wx:if="{{readinessData.hrv}}">ms</text>
+            <text class="support-unit" wx:if="{{readinessData.hrv && readinessData.hrv !== '--'}}">ms</text>
           </view>
         </view>
         <view class="support-divider"></view>
@@ -76,7 +82,7 @@
           <text class="support-label">静息心率</text>
           <view class="support-value-row">
             <text class="support-value">{{readinessData.resting_hr || '--'}}</text>
-            <text class="support-unit" wx:if="{{readinessData.resting_hr}}">bpm</text>
+            <text class="support-unit" wx:if="{{readinessData.resting_hr && readinessData.resting_hr !== '--'}}">bpm</text>
           </view>
         </view>
       </view>
@@ -92,10 +98,9 @@
     </view>
 
     <!-- 饮食与 AI 归并为同一行动面板，避免与今日状态争夺主视觉 -->
-    <view class="today-focus-panel focus-enter" hidden="{{loading}}">
+    <view class="today-focus-panel" wx:if="{{!loading}}">
       <view class="focus-panel-head">
         <text class="focus-panel-title">今日重点</text>
-        <text class="focus-panel-caption">从这里开始</text>
       </view>
 
       <view class="focus-row" bindtap="openNutrition" role="button" aria-label="打开今日饮食记录" hover-class="focus-row-active" hover-stay-time="80">
@@ -105,7 +110,7 @@
         <view class="focus-copy">
           <text class="focus-title">今日饮食</text>
           <text class="focus-summary" wx:if="{{nutritionToday}}">已记录 {{nutritionToday.mealsCount}} 餐 · {{nutritionToday.calories}} 千卡 · 蛋白质 {{nutritionToday.protein}}g</text>
-          <text class="focus-summary" wx:else>今天还没有已记录摄入</text>
+          <text class="focus-summary" wx:else>今天还没有饮食记录</text>
         </view>
         <text class="focus-action">记录</text>
         <text class="focus-arrow">›</text>
@@ -130,20 +135,25 @@
   </view>
 
 
+  <view class="dataset-entry">
+    <view bindtap="openDataQuality" hover-class="tap-feedback" role="button"><text class="dataset-entry-title">数据覆盖与质量 ›</text><text class="dataset-entry-copy">{{researchPreview}}</text></view>
+    <view class="dataset-journal" bindtap="openHealthJournal" hover-class="tap-feedback" role="button">补录健康记录</view>
+  </view>
+
   <!-- 骨架屏加载状态 -->
-  <view class="skeleton-container" hidden="{{!loading || authError}}">
+  <view class="skeleton-container" wx:if="{{loading}}">
     <view class="skeleton-card" wx:for="{{[1,2,3]}}" wx:key="index">
       <view class="skeleton-header">
-        <view class="skeleton-icon skeleton-animate"></view>
-        <view class="skeleton-title skeleton-animate"></view>
-        <view class="skeleton-tag skeleton-animate"></view>
+        <view class="skeleton-icon vm-shimmer"></view>
+        <view class="skeleton-title vm-shimmer"></view>
+        <view class="skeleton-tag vm-shimmer"></view>
       </view>
       <view class="skeleton-stats">
-        <view class="skeleton-stat-item skeleton-animate"></view>
-        <view class="skeleton-stat-item skeleton-animate"></view>
-        <view class="skeleton-stat-item skeleton-animate"></view>
+        <view class="skeleton-stat-item vm-shimmer"></view>
+        <view class="skeleton-stat-item vm-shimmer"></view>
+        <view class="skeleton-stat-item vm-shimmer"></view>
       </view>
-      <view class="skeleton-bar skeleton-animate"></view>
+      <view class="skeleton-bar vm-shimmer"></view>
     </view>
     <view class="skeleton-loading-tip">
       <view class="loading-spinner"></view>
@@ -152,7 +162,7 @@
   </view>
 
   <!-- 内容区域 -->
-  <view class="content-area" hidden="{{loading || authError}}">
+  <view class="content-area" wx:else>
     <view class="data-section-heading">
       <view>
         <text class="data-section-kicker">HEALTH DETAILS</text>
@@ -254,7 +264,7 @@
         </view>
 
         <!-- 展开详情 -->
-        <view class="card-details {{expandedCards.training ? 'expanded' : ''}}">
+        <view class="card-details expanded" wx:if="{{expandedCards.training}}">
           <view class="detail-grid detail-grid-4">
             <view class="detail-item">
               <text class="detail-value {{trainingData.avgHrColor}}">{{trainingData.avg_hr || '--'}} <text class="detail-unit">bpm</text></text>
@@ -329,9 +339,9 @@
         <view class="sleep-dual-hero">
           <view class="sleep-hero-item deep-hero">
             <view class="zone-target-row">
-              <text class="sleep-big-value deep-color">{{sleepData.deep_min || 0}}</text>
+              <text class="sleep-big-value deep-color">{{sleepData.deep_min == null ? '—' : sleepData.deep_min}}</text>
               <text class="sleep-big-unit">分钟</text>
-              <view class="target-badge {{sleepData.deep_min >= 60 ? 'badge-success' : sleepData.deep_min >= 45 ? 'badge-warning' : 'badge-danger'}}">
+              <view wx:if="{{sleepData.deep_min != null}}" class="target-badge {{sleepData.deep_min >= 60 ? 'badge-success' : sleepData.deep_min >= 45 ? 'badge-warning' : 'badge-danger'}}">
                 <text>{{sleepData.deep_min >= 60 ? '充足' : sleepData.deep_min >= 45 ? '一般' : '不足'}}</text>
               </view>
             </view>
@@ -341,7 +351,7 @@
           <view class="sleep-hero-divider"></view>
           <view class="sleep-hero-item score-hero">
             <view class="zone-target-row">
-              <text class="sleep-big-value purple">{{sleepData.score || 0}}</text>
+              <text class="sleep-big-value purple">{{sleepData.score == null ? '—' : sleepData.score}}</text>
               <text class="nap-badge-small" wx:if="{{sleepData.hasNap}}">+{{sleepData.napScoreBoost}}</text>
             </view>
             <text class="sleep-big-label">😴 睡眠评分</text>
@@ -389,7 +399,7 @@
             </view>
           </view>
           <view class="zone-legend-inline sleep-legend-inline">
-            <view class="legend-item"><view class="legend-dot deep-dot"></view><text>深睡 {{sleepData.deep_min}}分</text></view>
+            <view class="legend-item"><view class="legend-dot deep-dot"></view><text>深睡 {{sleepData.deep_min == null ? '—' : sleepData.deep_min + '分'}}</text></view>
             <view class="legend-item"><view class="legend-dot rem-dot"></view><text>REM {{sleepData.rem_min}}分</text></view>
             <view class="legend-item"><view class="legend-dot light-dot"></view><text>浅睡 {{sleepData.light_min}}分</text></view>
             <view class="legend-item"><view class="legend-dot awake-dot"></view><text>清醒 {{sleepData.awake_min}}分</text></view>
@@ -397,7 +407,7 @@
         </view>
 
         <!-- 展开详情 -->
-        <view class="card-details {{expandedCards.sleep ? 'expanded' : ''}}">
+        <view class="card-details expanded" wx:if="{{expandedCards.sleep}}">
           <view class="detail-section-title">心率与呼吸</view>
           <view class="detail-grid">
             <view class="detail-item">
@@ -569,14 +579,14 @@
             </view>
           </view>
 
-          <!-- 贡献因子雷达图 - 使用wx:if解决原生canvas层叠问题 -->
+          <!-- 贡献因子雷达图 - Canvas 2D 高清组件 -->
           <view class="radar-section" wx:if="{{expandedCards.sleep}}">
             <view class="detail-section-title">
               贡献因子
               <text class="history-hint" wx:if="{{sleepData.contributorsSource === 'history'}}">（最近主睡眠）</text>
             </view>
-            <view class="radar-container" wx:if="{{sleepData.contributors && sleepData.contributors.deep_sleep != null}}">
-              <canvas canvas-id="sleepRadar" class="radar-canvas"></canvas>
+            <view class="radar-container" wx:if="{{sleepRadarItems.length >= 3}}">
+              <radar-chart class="radar-chart" items="{{sleepRadarItems}}" accentColor="#2F4A73" />
             </view>
             <view class="no-radar-data" wx:else>
               <text class="no-radar-hint">暂无贡献因子数据</text>
@@ -643,7 +653,7 @@
             <text class="chip-label">静息心率</text>
           </view>
           <view class="metric-chip small">
-            <text class="chip-value {{readinessData.recoveryColor}}">{{readinessData.recovery_index || 0}}</text>
+            <text class="chip-value {{readinessData.recoveryColor}}">{{readinessData.recovery_index == null ? '—' : readinessData.recovery_index}}</text>
             <text class="chip-label">恢复指数</text>
           </view>
           <view class="metric-chip small">
@@ -703,7 +713,7 @@
         </view>
 
         <!-- 展开详情 -->
-        <view class="card-details {{expandedCards.readiness ? 'expanded' : ''}}">
+        <view class="card-details expanded" wx:if="{{expandedCards.readiness}}">
           <!-- 日间心率详情 -->
           <view class="daytime-hr-section" wx:if="{{heartrateDetail && heartrateDetail.data_points_count > 0}}">
             <view class="detail-section-title">☀️ 日间心率</view>
@@ -760,11 +770,11 @@
             </view>
           </view>
 
-          <!-- 贡献因子雷达图 - 使用wx:if解决原生canvas层叠问题 -->
+          <!-- 贡献因子雷达图 - Canvas 2D 高清组件 -->
           <view class="radar-section" wx:if="{{expandedCards.readiness}}">
             <view class="detail-section-title">贡献因子</view>
-            <view class="radar-container">
-              <canvas canvas-id="readinessRadar" class="radar-canvas"></canvas>
+            <view class="radar-container" wx:if="{{readinessRadarItems.length >= 3}}">
+              <radar-chart class="radar-chart" items="{{readinessRadarItems}}" accentColor="#2F4A73" />
             </view>
           </view>
         </view>
@@ -849,7 +859,7 @@
         </view>
 
         <!-- 展开详情 -->
-        <view class="card-details {{expandedCards.activity ? 'expanded' : ''}}">
+        <view class="card-details expanded" wx:if="{{expandedCards.activity}}">
           <view class="detail-section-title">活动强度分布</view>
           <view class="detail-grid">
             <view class="detail-item">
@@ -882,11 +892,11 @@
             </view>
           </view>
 
-          <!-- 贡献因子雷达图 - 使用wx:if解决原生canvas层叠问题 -->
+          <!-- 贡献因子雷达图 - Canvas 2D 高清组件 -->
           <view class="radar-section" wx:if="{{expandedCards.activity}}">
             <view class="detail-section-title">贡献因子</view>
-            <view class="radar-container">
-              <canvas canvas-id="activityRadar" class="radar-canvas"></canvas>
+            <view class="radar-container" wx:if="{{activityRadarItems.length >= 3}}">
+              <radar-chart class="radar-chart" items="{{activityRadarItems}}" accentColor="#2F4A73" />
             </view>
           </view>
         </view>
@@ -976,350 +986,14 @@
     </view>
 
     <!-- 帮助按钮 -->
-    <view class="help-button card-appear" bindtap="showGlossary" style="animation-delay: 0.45s">
+    <view class="help-button card-appear" bindtap="showGlossary" hover-class="tap-feedback" style="animation-delay: 0.45s">
       <text class="help-icon">📖</text>
       <text class="help-text">数值解读</text>
     </view>
 
   </view>
 
-  <!-- 名词解释弹窗 -->
-  <view class="glossary-modal {{showGlossaryModal ? 'show' : ''}}" bindtap="hideGlossary">
-    <view class="glossary-content" catchtap="stopPropagation">
-      <view class="glossary-header">
-        <text class="glossary-title">📊 数值解读</text>
-        <view class="glossary-close" bindtap="hideGlossary">×</view>
-      </view>
-
-      <scroll-view class="glossary-scroll" scroll-y>
-        <!-- 训练指标 -->
-        <view class="glossary-section">
-          <view class="glossary-section-title green-title">🏋️ 训练指标</view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">Zone2 有氧区间</text>
-            <text class="glossary-desc">心率维持在最大心率60-70%的训练区间。这是脂肪供能比例最高的区间，能有效提升线粒体密度和有氧基础。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">建议目标：</text>
-              <text class="ref-value">每次45-60分钟，每周累计200-300分钟</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">Zone2训练时应能进行简单对话但无法唱歌，呼吸略加深但不喘</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">Zone4-5 高强度区间</text>
-            <text class="glossary-desc">Zone4为乳酸阈值区（80-90%最大心率），Zone5为最大摄氧量区（90-100%）。高强度训练能提升心肺能力上限，但恢复成本高。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">建议目标：</text>
-              <text class="ref-value">每次1-5分钟，每周不超过20-30分钟</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">⚠️</text>
-              <text class="tip-text">连续3天以上高强度训练可能导致过度疲劳，需关注HRV变化</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">TRIMP 训练负荷</text>
-            <text class="glossary-desc">Training Impulse，综合训练时长和心率强度计算的负荷指标。数值越高表示训练对身体的刺激越大。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">参考范围：</text>
-              <text class="ref-value">轻松训练50-100 | 中等训练100-200 | 高强度200+</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">周TRIMP应保持渐进增长（每周增幅≤10%），避免突然大幅增加</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">心率区间 Z1-Z5</text>
-            <text class="glossary-desc">基于最大心率百分比划分的五个训练强度区间，每个区间有不同的生理适应效果。</text>
-            <view class="glossary-zones">
-              <view class="zone-row"><text class="zone-name zone1">Z1 恢复区</text><text class="zone-range">50-60% · 主动恢复、热身冷身</text></view>
-              <view class="zone-row"><text class="zone-name zone2">Z2 燃脂区</text><text class="zone-range">60-70% · 有氧基础、脂肪燃烧</text></view>
-              <view class="zone-row"><text class="zone-name zone3">Z3 有氧区</text><text class="zone-range">70-80% · 有氧耐力、心肺效率</text></view>
-              <view class="zone-row"><text class="zone-name zone4">Z4 阈值区</text><text class="zone-range">80-90% · 乳酸阈值、速度耐力</text></view>
-              <view class="zone-row"><text class="zone-name zone5">Z5 极限区</text><text class="zone-range">90-100% · 最大摄氧量、爆发力</text></view>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">脂肪燃烧量</text>
-            <text class="glossary-desc">训练过程中消耗的脂肪克数，主要在Zone2区间达到最高效率。脂肪供能需要充足氧气，强度过高反而会切换到糖原供能。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">参考值：</text>
-              <text class="ref-value">Zone2训练1小时约燃烧30-50g脂肪</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- 睡眠指标 -->
-        <view class="glossary-section">
-          <view class="glossary-section-title blue-title">😴 睡眠指标</view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">睡眠评分</text>
-            <text class="glossary-desc">Oura综合睡眠时长、效率、各阶段比例、心率等多维度计算的整体睡眠质量评分。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">评分解读：</text>
-              <text class="ref-value">85+最佳 | 70-84良好 | 70以下需关注</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">关注趋势比单日数值更重要，连续多天低于70分需要调整作息</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">深睡眠</text>
-            <text class="glossary-desc">也称慢波睡眠(SWS)，是身体物理修复的关键阶段。此时生长激素大量分泌，肌肉修复、免疫增强、记忆巩固都在此阶段进行。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">建议目标：</text>
-              <text class="ref-value">每晚60-120分钟，占总睡眠15-20%</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">深睡眠主要出现在前半夜，早睡有助于获得更多深睡眠</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">REM睡眠</text>
-            <text class="glossary-desc">快速眼动睡眠，大脑高度活跃的阶段。对情绪调节、记忆整合、创造力至关重要，做梦主要发生在此阶段。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">建议目标：</text>
-              <text class="ref-value">每晚90-120分钟，占总睡眠20-25%</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">REM睡眠主要出现在后半夜，睡眠不足时REM会被优先削减</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">睡眠效率</text>
-            <text class="glossary-desc">实际睡眠时间占在床总时间的比例。效率过低可能表示入睡困难、夜间频繁醒来或早醒。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">参考标准：</text>
-              <text class="ref-value">≥85%优秀 | 75-84%良好 | 75%以下需改善</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">避免在床上玩手机、工作，让大脑建立"床=睡眠"的条件反射</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">入睡延迟</text>
-            <text class="glossary-desc">从躺下到真正入睡所花的时间。过长可能表示睡前过度兴奋、焦虑或生物钟紊乱。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">参考标准：</text>
-              <text class="ref-value">≤15分钟理想 | 15-30分钟正常 | >30分钟偏长</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">翻身次数</text>
-            <text class="glossary-desc">睡眠期间身体翻转和移动的次数。适度翻身是正常的睡眠行为，但过于频繁可能影响深睡眠质量。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">参考标准：</text>
-              <text class="ref-value">10次以下优秀 | 10-20次正常 | 20次以上偏多</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">睡眠最低心率时间点</text>
-            <text class="glossary-desc">夜间心率降至最低点的时刻。理想情况下应出现在睡眠前半段（入睡后2-4小时），表示身体进入深度恢复状态。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">理想范围：</text>
-              <text class="ref-value">睡眠进度20-50%时出现最低心率</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">最低心率出现过晚（>50%）可能表示前半夜恢复不佳，需关注睡前习惯</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- 恢复指标 -->
-        <view class="glossary-section">
-          <view class="glossary-section-title yellow-title">🔋 恢复指标</view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">准备度评分</text>
-            <text class="glossary-desc">Oura综合前一天活动、睡眠质量、HRV、静息心率、体温等多项指标计算的身体状态评分，反映当天适合进行高强度活动的程度。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">评分解读：</text>
-              <text class="ref-value">85+最佳状态 | 70-84良好 | 70以下建议休息</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">准备度低于70时建议以Zone1-2轻松训练为主，避免高强度</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">HRV 心率变异性</text>
-            <text class="glossary-desc">相邻心跳间隔时间的变化程度（毫秒）。HRV反映自主神经系统的平衡状态，是评估恢复和压力的核心指标。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">个人基线：</text>
-              <text class="ref-value">HRV因人而异，关注相对于自己基线的变化更重要</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">HRV比基线低15%+可能表示疲劳或压力，建议降低训练强度</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">静息心率</text>
-            <text class="glossary-desc">完全休息状态下的心率，通常在清晨醒来未起床时测量最准确。长期训练会使静息心率下降，但短期升高可能表示疲劳或生病。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">参考范围：</text>
-              <text class="ref-value">运动员40-60bpm | 普通成人60-80bpm</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">⚠️</text>
-              <text class="tip-text">静息心率突然升高5-10bpm以上，可能是过度训练或即将生病的信号</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">恢复指数</text>
-            <text class="glossary-desc">衡量夜间心率从睡前到最低点下降幅度的指标。下降幅度越大，说明副交感神经激活越充分，身体恢复越好。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">参考标准：</text>
-              <text class="ref-value">下降10-20bpm为良好恢复</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">体温偏差</text>
-            <text class="glossary-desc">当前皮肤温度与个人基线的偏差。体温受月经周期、免疫反应、环境等因素影响。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">正常范围：</text>
-              <text class="ref-value">±0.3°C以内为正常波动</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">⚠️</text>
-              <text class="tip-text">体温连续偏高0.5°C以上可能是免疫系统在对抗感染，建议休息</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">睡眠平衡</text>
-            <text class="glossary-desc">过去两周的睡眠时长与个人需求的匹配程度。负值表示睡眠债务累积，正值表示睡眠充足。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">理想状态：</text>
-              <text class="ref-value">保持在0附近，避免长期负债</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- 活动指标 -->
-        <view class="glossary-section">
-          <view class="glossary-section-title orange-title">🏃 活动指标</view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">活动评分</text>
-            <text class="glossary-desc">Oura综合步数、活动消耗、中高强度活动时间、久坐时间等计算的日常活动水平评分。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">评分解读：</text>
-              <text class="ref-value">85+活跃 | 70-84正常 | 70以下活动不足</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">久坐时间</text>
-            <text class="glossary-desc">一天中处于静坐/躺卧状态的累计时间。久坐是独立的健康风险因素，即使有运动习惯也应减少久坐。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">建议目标：</text>
-              <text class="ref-value">每天≤6小时，每小时起身活动一次</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">设置久坐提醒，每45-60分钟起身走动2-3分钟</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">中高强度活动</text>
-            <text class="glossary-desc">心率达到中等以上强度的活动时间，包括快走、跑步、骑车等。WHO建议成人每周至少150分钟中等强度或75分钟高强度活动。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">每日目标：</text>
-              <text class="ref-value">≥30分钟中高强度活动</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- 压力指标 -->
-        <view class="glossary-section">
-          <view class="glossary-section-title purple-title">😰 压力指标</view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">压力时间</text>
-            <text class="glossary-desc">通过HRV检测身体处于交感神经激活（战斗或逃跑）状态的时间。包括运动、工作压力、情绪波动、身体不适等各种压力源。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">参考标准：</text>
-              <text class="ref-value">每日压力时间应少于恢复时间</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">恢复时间</text>
-            <text class="glossary-desc">身体处于副交感神经主导（休息与消化）状态的时间。包括放松、冥想、轻度活动等低压力时段。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">理想比例：</text>
-              <text class="ref-value">恢复时间 > 压力时间，恢复占比≥50%</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">💡</text>
-              <text class="tip-text">如压力长期高于恢复，可尝试呼吸练习、冥想或降低训练强度</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">日评估</text>
-            <text class="glossary-desc">Oura对一天压力与恢复平衡状态的综合评价。</text>
-            <view class="glossary-zones">
-              <view class="zone-row"><text class="zone-name restored">已恢复</text><text class="zone-range">恢复时间充足，身体状态良好</text></view>
-              <view class="zone-row"><text class="zone-name normal">正常</text><text class="zone-range">压力与恢复基本平衡</text></view>
-              <view class="zone-row"><text class="zone-name stressed">压力大</text><text class="zone-range">压力时间过长，建议增加休息</text></view>
-            </view>
-          </view>
-        </view>
-
-        <!-- 血氧指标 -->
-        <view class="glossary-section">
-          <view class="glossary-section-title red-title">🫁 血氧指标</view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">血氧饱和度 SpO2</text>
-            <text class="glossary-desc">血液中氧合血红蛋白的比例，反映身体获取和输送氧气的能力。睡眠期间的血氧水平对恢复质量有重要影响。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">正常范围：</text>
-              <text class="ref-value">95-100%正常 | 90-94%偏低 | 90%以下需就医</text>
-            </view>
-            <view class="glossary-tip">
-              <text class="tip-icon">⚠️</text>
-              <text class="tip-text">睡眠血氧频繁低于95%可能提示睡眠呼吸问题，建议咨询医生</text>
-            </view>
-          </view>
-
-          <view class="glossary-item">
-            <text class="glossary-term">呼吸频率</text>
-            <text class="glossary-desc">睡眠期间每分钟的呼吸次数。呼吸频率相对稳定，突然变化可能反映身体状态变化。</text>
-            <view class="glossary-reference">
-              <text class="ref-label">正常范围：</text>
-              <text class="ref-value">睡眠时12-20次/分钟</text>
-            </view>
-          </view>
-        </view>
-      </scroll-view>
-    </view>
-  </view>
+  <!-- 名词解释弹窗：独立组件 + wx:if 按需挂载，砍掉首屏 250+ 无用静态节点 -->
+  <glossary-modal wx:if="{{showGlossaryModal}}" bind:close="hideGlossary" />
+  </block>
 </view>

@@ -1,0 +1,57 @@
+<view class="research-page">
+  <view class="research-card">
+    <view class="research-heading-row">
+      <text class="research-title">近七天整理进度</text>
+      <button class="research-compact" bindtap="refreshDays" disabled="{{daysLoading}}">{{daysLoading ? '读取中…' : '刷新状态'}}</button>
+    </view>
+    <text class="research-copy">{{start}} — {{end}} · UTC+8</text>
+    <text wx:if="{{waiting}}" class="research-note">{{expired ? '数据仍在整理，可稍后手动刷新。' : '正在等待后台整理，每 5 秒检查，最多 1 分钟。'}}</text>
+    <text wx:if="{{daysError}}" class="research-copy research-error">{{daysError}}</text>
+    <block wx:if="{{daysLoading && !days.length}}"><view class="research-skeleton vm-shimmer" wx:for="{{[1,2,3]}}" wx:key="*this" aria-hidden="true"></view></block>
+    <view wx:for="{{days}}" wx:key="day" class="quality-day">
+      <view class="research-row"><text>{{item.day}}</text><text>{{item.status}}</text></view>
+      <text class="research-note" wx:if="{{item.partial}}">今天尚未完成，暂不作为完整行为日比较</text>
+      <text class="research-note" wx:if="{{item.missing}}">缺少：{{item.missing}}</text>
+      <text class="research-note" wx:for="{{item.warnings}}" wx:for-item="warning" wx:key="*this">{{warning}}</text>
+    </view>
+    <text wx:if="{{!days.length && !daysError}}" class="research-note">{{daysLoading ? '正在读取每日状态…' : '该窗口暂无每日整理记录'}}</text>
+    <text class="research-note">仅显示已保存的数据。没有记录的日期，无法判断当天是否进食或活动。</text>
+  </view>
+  <view class="research-card" wx:if="{{catalogError}}">
+    <text class="research-copy research-error">{{catalogError}}</text>
+    <button class="research-button" bindtap="loadCatalog" disabled="{{loading}}">重新加载目录</button>
+  </view>
+  <block wx:if="{{loading && !datasets.length}}"><view class="research-skeleton vm-shimmer" wx:for="{{[1,2,3]}}" wx:key="*this" aria-hidden="true"></view></block>
+  <text class="research-note" wx:if="{{loading && !datasets.length}}">正在统计各项数据的覆盖天数…</text>
+  <view class="research-card" wx:if="{{datasets.length}}">
+    <view class="research-heading-row">
+      <text class="research-title">全部记录覆盖情况</text>
+      <text class="research-copy">待整理天数 {{dirtyDays}}</text>
+    </view>
+    <text class="research-note">点按数据类型查看来源和覆盖日期</text>
+    <view class="coverage-line coverage-head"><text>数据类型</text><text>记录数</text><text>有记录天数</text><text></text></view>
+    <view class="coverage-item" wx:for="{{datasets}}" wx:key="key">
+      <view class="coverage-line" data-key="{{item.key}}" bindtap="toggleDataset" hover-class="coverage-active" role="button"
+          aria-label="{{item.name}}，记录{{item.records}}，有记录天数{{item.recordedDays}}">
+        <text>{{item.name}}</text><text>{{item.records}}</text><text>{{item.recordedDays}}</text>
+        <text class="coverage-arrow">{{selectedDataset && selectedDataset.key === item.key ? '−' : '＋'}}</text>
+      </view>
+      <view wx:if="{{selectedDataset && selectedDataset.key === item.key}}" class="coverage-detail">
+        <text class="research-title">{{selectedDataset.source}}</text>
+        <text class="research-copy">{{selectedDataset.firstDay}} — {{selectedDataset.lastDay}}</text>
+        <text wx:if="{{selectedDataset.description}}" class="research-copy">{{selectedDataset.description}}</text>
+      </view>
+    </view>
+  </view>
+  <view class="research-card" wx:for="{{connections}}" wx:key="key">
+    <text class="research-title">{{item.name}} · {{item.status}}</text>
+    <text class="research-copy">最后同步：{{item.lastSync}}</text>
+    <view class="research-row" wx:for="{{item.capabilities}}" wx:for-item="capability" wx:key="key"><text>{{capability.name}}</text><text>{{capability.status}}</text></view>
+  </view>
+  <view class="research-card" wx:if="{{metricCount}}">
+    <button class="research-button" bindtap="toggleMetrics">{{showMetrics ? '收起' : '查看'}}指标名称与单位（{{metricCount}}）</button>
+    <view wx:if="{{showMetrics}}"><view class="research-row" wx:for="{{metrics}}" wx:key="key"><text>{{item.name}}</text><text>{{item.unit}}</text></view></view>
+    <text class="research-note">单位来自研究指标字典，原始记录可能使用不同单位。</text>
+  </view>
+  <view class="research-links"><button class="research-button" bindtap="openSources">数据来源</button><button class="research-button" bindtap="openJournal">补充健康记录</button></view>
+</view>

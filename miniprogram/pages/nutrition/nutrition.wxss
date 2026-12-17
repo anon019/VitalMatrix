@@ -1,3 +1,4 @@
+@import "../../utils/snack-icons.wxss";
 /* pages/nutrition/nutrition.wxss */
 /* 设计概念：自然餐桌 Natural Table */
 /* 美学风格：有机自然 + 现代精致 */
@@ -5,7 +6,7 @@
 /* ========== CSS变量定义 ========== */
 page {
   /* 主色调 - 自然暖色系 */
-  --color-bg-primary: #FAF7F2;
+  --color-bg-primary: #EEF3F1;
   --color-bg-secondary: #F5F0E8;
   --color-bg-card: #FFFFFF;
 
@@ -24,7 +25,7 @@ page {
   /* 文字色彩 */
   --color-text-primary: #2C2417;
   --color-text-secondary: #6B5E4C;
-  --color-text-muted: #9C8E7C;
+  --color-text-muted: #726657;
   --color-text-light: #B8A898;
 
   /* 边框和阴影 */
@@ -51,126 +52,27 @@ page {
   overflow: hidden;
 }
 
-/* ========== 装饰背景 ========== */
-.bg-decoration {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 600rpx;
-  pointer-events: none;
-  overflow: hidden;
+/* ========== 骨架屏加载状态 ========== */
+.nutrition-skeleton-wrap {
+  padding: 28rpx 24rpx;
 }
 
-.bg-circle {
-  position: absolute;
-  border-radius: 50%;
-  opacity: 0.4;
+.nut-sk-card {
+  border-radius: 26rpx;
+  background: linear-gradient(105deg, #E5ECE8 35%, #F5F9F7 50%, #E5ECE8 65%);
+  background-size: 240% 100%;
+  animation: nutritionShimmer 1.7s linear infinite;
+  margin-bottom: 22rpx;
 }
 
-.circle-1 {
-  width: 300rpx;
-  height: 300rpx;
-  background: radial-gradient(circle, rgba(45, 90, 39, 0.15) 0%, transparent 70%);
-  top: -100rpx;
-  right: -50rpx;
-}
-
-.circle-2 {
-  width: 200rpx;
-  height: 200rpx;
-  background: radial-gradient(circle, rgba(217, 119, 6, 0.12) 0%, transparent 70%);
-  top: 80rpx;
-  left: -60rpx;
-}
-
-.circle-3 {
-  width: 250rpx;
-  height: 250rpx;
-  background: radial-gradient(circle, rgba(233, 196, 106, 0.18) 0%, transparent 70%);
-  top: 200rpx;
-  right: 100rpx;
-}
-
-/* ========== 加载状态 ========== */
-.loading-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 70vh;
-  padding: 40rpx;
-}
-
-.loading-bowl {
-  position: relative;
-  width: 120rpx;
-  height: 80rpx;
-}
-
-.bowl-body {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100rpx;
-  height: 60rpx;
-  background: linear-gradient(180deg, #E8DFD3 0%, #D4C8B8 100%);
-  border-radius: 0 0 50rpx 50rpx;
-  box-shadow: inset 0 -6rpx 12rpx rgba(0,0,0,0.1);
-}
-
-.steam {
-  position: absolute;
-  bottom: 50rpx;
-  width: 8rpx;
-  height: 30rpx;
-  background: linear-gradient(180deg, transparent 0%, rgba(150, 140, 130, 0.4) 100%);
-  border-radius: 4rpx;
-  animation: steam-rise 1.5s ease-in-out infinite;
-}
-
-.steam-1 {
-  left: 30rpx;
-  animation-delay: 0s;
-}
-
-.steam-2 {
-  left: 55rpx;
-  animation-delay: 0.3s;
-}
-
-.steam-3 {
-  left: 80rpx;
-  animation-delay: 0.6s;
-}
-
-@keyframes steam-rise {
-  0% {
-    opacity: 0;
-    transform: translateY(0) scaleY(1);
-  }
-  50% {
-    opacity: 0.6;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-40rpx) scaleY(1.5);
-  }
-}
-
-.loading-text {
-  margin-top: 32rpx;
-  font-size: 28rpx;
-  color: var(--color-text-muted);
-  letter-spacing: 2rpx;
-}
+.nut-sk-upload { height: 240rpx; }
+.nut-sk-summary { height: 210rpx; }
+.nut-sk-meal { height: 156rpx; }
 
 /* ========== 内容区域 ========== */
 .content {
   position: relative;
   padding: 24rpx;
-  animation: fadeIn 0.4s ease-out;
 }
 
 @keyframes fadeIn {
@@ -242,7 +144,6 @@ page {
   border-radius: var(--radius-xl);
   padding: 28rpx;
   margin-bottom: 24rpx;
-  box-shadow: var(--shadow-md);
 }
 
 .upload-header {
@@ -270,13 +171,6 @@ page {
   font-size: 22rpx;
 }
 
-.current-model {
-  display: block;
-  margin-top: 6rpx;
-  color: #78909C;
-  font-size: 20rpx;
-}
-
 .upload-title {
   font-size: 30rpx;
   font-weight: 600;
@@ -293,25 +187,22 @@ page {
 .meal-pill {
   flex: 1;
   display: flex;
-  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  padding: 16rpx 8rpx;
+  gap: 7rpx;
+  padding: 4rpx 2rpx;
   background: var(--color-bg-secondary);
   border-radius: var(--radius-lg);
   border: 2rpx solid transparent;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .meal-pill.active {
-  background: linear-gradient(135deg, var(--color-accent-green) 0%, var(--color-accent-green-light) 100%);
+  background: #E3F2E8;
   border-color: var(--color-accent-green);
-  transform: translateY(-4rpx);
-  box-shadow: 0 6rpx 20rpx rgba(45, 90, 39, 0.25);
 }
 
 .pill-icon {
-  font-size: 32rpx;
-  margin-bottom: 6rpx;
+  font-size: 26rpx;
 }
 
 .pill-text {
@@ -321,59 +212,46 @@ page {
 }
 
 .meal-pill.active .pill-text {
-  color: #FFFFFF;
+  color: #174E36;
   font-weight: 600;
 }
 
 /* ========== 拍照按钮 ========== */
-.capture-btn {
+.upload-card .capture-btn {
   display: flex;
+  box-sizing: border-box;
   align-items: center;
-  width: 100%;
-  padding: 24rpx 28rpx;
-  background: linear-gradient(135deg, var(--color-accent-amber) 0%, var(--color-accent-amber-light) 100%);
+  justify-content: center;
+  gap: 10rpx;
+  width: 310rpx;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0 auto;
+  padding: 12rpx 18rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: #FFFFFF;
+  background: #18533E;
   border-radius: var(--radius-full);
   border: none;
-  box-shadow: 0 6rpx 24rpx rgba(217, 119, 6, 0.3);
-  transition: all 0.3s ease;
+  box-shadow: 0 6rpx 16rpx rgba(24, 83, 62, 0.14);
+  transition: transform 160ms ease, opacity 160ms ease;
 }
 
 .capture-btn::after {
   border: none;
 }
 
-.capture-btn:active {
-  transform: scale(0.98);
-  box-shadow: 0 4rpx 16rpx rgba(217, 119, 6, 0.25);
-}
-
-.btn-icon-wrap {
-  width: 56rpx;
-  height: 56rpx;
-  background: rgba(255, 255, 255, 0.25);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .btn-icon {
-  font-size: 28rpx;
-}
-
-.btn-text {
-  flex: 1;
-  margin-left: 20rpx;
   font-size: 30rpx;
-  font-weight: 600;
-  color: #FFFFFF;
-  text-align: left;
+  line-height: 1;
 }
 
-.btn-arrow {
-  font-size: 32rpx;
-  color: rgba(255, 255, 255, 0.8);
-  font-weight: 300;
+.capture-btn:active {
+  transform: scale(0.985);
+  box-shadow: none;
 }
 
 /* ========== 区块标题 ========== */
@@ -392,15 +270,15 @@ page {
 }
 
 .section-badge {
-  background: linear-gradient(135deg, var(--color-accent-green) 0%, var(--color-accent-green-light) 100%);
+  background: #E3F2E8;
   padding: 6rpx 16rpx;
   border-radius: var(--radius-full);
 }
 
 .badge-text {
-  font-size: 22rpx;
+  font-size: 23rpx;
   font-weight: 600;
-  color: #FFFFFF;
+  color: #18533E;
 }
 
 /* ========== 今日营养概览 ========== */
@@ -414,7 +292,6 @@ page {
   background: var(--color-bg-card);
   border-radius: var(--radius-xl);
   padding: 28rpx;
-  box-shadow: var(--shadow-md);
 }
 
 /* 热量环形图 */
@@ -490,8 +367,6 @@ page {
 }
 
 .macro-bar {
-  width: 32rpx;
-  height: 80rpx;
   background: rgba(0, 0, 0, 0.05);
   border-radius: var(--radius-full);
   overflow: hidden;
@@ -584,30 +459,16 @@ page {
 .empty-sparkle {
   position: absolute;
   font-size: 24rpx;
-  animation: sparkle 2s ease-in-out infinite;
 }
 
 .sparkle-1 {
   top: -10rpx;
   right: -20rpx;
-  animation-delay: 0s;
 }
 
 .sparkle-2 {
   bottom: 10rpx;
   left: -20rpx;
-  animation-delay: 0.5s;
-}
-
-@keyframes sparkle {
-  0%, 100% {
-    opacity: 0.3;
-    transform: scale(0.8);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.2);
-  }
 }
 
 .empty-title {
@@ -629,23 +490,6 @@ page {
   gap: 16rpx;
 }
 
-/* 入场动画 */
-.anim-slide-up {
-  animation: slideUp 0.4s ease-out forwards;
-  opacity: 0;
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(30rpx);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* ========== 餐食卡片 ========== */
 .meal-card {
   display: flex;
@@ -653,8 +497,6 @@ page {
   background: var(--color-bg-card);
   border-radius: var(--radius-lg);
   padding: 16rpx;
-  box-shadow: var(--shadow-sm);
-  transition: all 0.3s ease;
 }
 
 .meal-card:active {
@@ -674,8 +516,37 @@ page {
   width: 100%;
   height: 100%;
   border-radius: var(--radius-md);
-  background: var(--color-bg-secondary);
   object-fit: cover;
+}
+image.meal-image {
+  background-color: var(--color-bg-secondary);
+}
+
+.meal-image.snack-pair {
+  position: relative;
+  background: linear-gradient(125deg, #ffedca 20%, #fff7ec 48%, #e0edff 80%);
+}
+.snack-pair .snack-shaker, .snack-pair .snack-scoop {
+  position: absolute;
+  background-color: transparent;
+  background-size: contain;
+}
+.snack-pair .snack-shaker {
+  width: 84rpx;
+  height: 96rpx;
+  top: 2rpx;
+  left: -8rpx;
+}
+.snack-pair .snack-scoop {
+  width: 74rpx;
+  height: 74rpx;
+  bottom: 4rpx;
+  right: 2rpx;
+}
+.meal-supplement {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #244333;
 }
 
 .meal-image-placeholder {
@@ -696,7 +567,6 @@ page {
   font-weight: 600;
   padding: 4rpx 10rpx;
   border-radius: var(--radius-sm);
-  backdrop-filter: blur(4px);
 }
 
 /* 餐食内容 */
@@ -707,6 +577,7 @@ page {
 }
 
 .meal-top-row {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -716,14 +587,6 @@ page {
 .meal-time {
   font-size: 22rpx;
   color: var(--color-text-muted);
-}
-
-.ai-badge {
-  font-size: 18rpx;
-  color: var(--color-text-light);
-  background: var(--color-bg-secondary);
-  padding: 4rpx 10rpx;
-  border-radius: var(--radius-sm);
 }
 
 /* 营养数据行 */
@@ -817,129 +680,10 @@ page {
 }
 
 /* 箭头 */
-.meal-arrow {
-  padding: 0 8rpx;
-  margin-left: 8rpx;
-}
-
 .arrow-icon {
-  font-size: 36rpx;
-  color: var(--color-text-light);
   font-weight: 300;
 }
 
-/* ========== 分析中弹窗 ========== */
-.analyzing-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(44, 36, 23, 0.6);
-  backdrop-filter: blur(8px);
-  animation: fadeIn 0.3s ease;
-}
-
-.analyzing-modal {
-  background: var(--color-bg-card);
-  border-radius: var(--radius-xl);
-  padding: 48rpx 40rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  box-shadow: var(--shadow-lg);
-  animation: modalPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes modalPop {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.analyzing-animation {
-  position: relative;
-  width: 100rpx;
-  height: 100rpx;
-  margin-bottom: 24rpx;
-}
-
-.scan-ring {
-  position: absolute;
-  inset: 0;
-  border: 4rpx solid transparent;
-  border-top-color: var(--color-accent-green);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.scan-icon {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 48rpx;
-}
-
-.analyzing-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin-bottom: 8rpx;
-}
-
-.analyzing-subtitle {
-  font-size: 24rpx;
-  color: var(--color-text-muted);
-  margin-bottom: 24rpx;
-}
-
-.progress-dots {
-  display: flex;
-  gap: 12rpx;
-}
-
-.dot {
-  width: 12rpx;
-  height: 12rpx;
-  background: var(--color-accent-green);
-  border-radius: 50%;
-  animation: dotPulse 1.2s ease-in-out infinite;
-}
-
-.dot:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.dot:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes dotPulse {
-  0%, 100% {
-    opacity: 0.3;
-    transform: scale(0.8);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* 两阶段上传：请求结束前保持操作锁定，视觉沿用 Natural Table。 */
 .capture-btn[disabled],
 .capture-btn.is-busy {
   opacity: 0.68;
@@ -947,50 +691,15 @@ page {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .steam,
-  .scan-ring,
-  .dot,
-  .anim-slide-up {
+  .steam {
     animation: none;
   }
 }
 
-/* 0.3.6：上传链路说明、餐食列表可点击性与失效缩略图降级 */
+/* 上传卡片和餐食列表 */
 .upload-card {
   border: 1rpx solid rgba(82, 105, 72, 0.12);
   box-shadow: 0 14rpx 34rpx rgba(68, 54, 35, 0.08);
-}
-
-.capture-btn {
-  min-height: 84rpx;
-  transition: transform 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
-}
-
-.capture-btn:active {
-  transform: scale(0.985);
-  box-shadow: none;
-}
-
-.capture-helper {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 9rpx;
-  margin-top: 16rpx;
-  padding: 0 12rpx;
-  color: #8D806F;
-  font-size: 19rpx;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.capture-helper-dot {
-  flex: 0 0 auto;
-  width: 9rpx;
-  height: 9rpx;
-  margin-top: 9rpx;
-  border-radius: 50%;
-  background: #5C8C56;
 }
 
 .meal-pill {
@@ -1112,4 +821,38 @@ page {
 
 .macro-item.fat .macro-progress-copy {
   color: #43886A;
+}
+
+.list-state, .more-meals { color: #39634C; font-size: 24rpx; line-height: 1.6; }
+.more-meals { padding: 26rpx; text-align: center; font-weight: 600; }
+
+.processing-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 12rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 24rpx;
+  background: #E8F4EE;
+  color: #225E45;
+  font-size: 22rpx;
+}
+.processing-dot {
+  flex: none;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #2F9169;
+  animation: processingPulse 1.6s ease-in-out infinite;
+}
+@keyframes processingPulse {
+  0%, 100% { opacity: .55; transform: scale(.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@keyframes nutritionShimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nut-sk-card, .processing-dot { animation: none; }
 }

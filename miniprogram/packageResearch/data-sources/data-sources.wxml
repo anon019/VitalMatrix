@@ -1,0 +1,37 @@
+<view class="research-page">
+  <view class="research-card">
+    <view class="research-heading-row">
+      <text class="research-title">Oura 连接</text>
+      <button class="research-compact" bindtap="checkConnection" disabled="{{checking}}">{{checking ? '检查中…' : '重新检查'}}</button>
+    </view>
+    <text class="research-state {{connected === false ? 'research-error' : ''}}">{{ouraStatus}}</text>
+    <text wx:if="{{statusError}}" class="research-copy research-error">{{statusError}}</text>
+    <view class="research-links" wx:if="{{connected === true}}">
+      <button class="research-button" bindtap="syncRecent" disabled="{{syncing || checking}}">同步近 7 天</button>
+      <button class="research-button" bindtap="syncMonth" disabled="{{syncing || checking}}">补同步近 30 天</button>
+    </view>
+    <text wx:if="{{syncMessage}}" class="research-state">{{syncMessage}}</text>
+    <button class="research-button primary" wx:if="{{connected !== true && !checking}}" bindtap="copyAuthLink" disabled="{{authorizing}}">{{authorizing ? '正在获取链接…' : '复制 Oura 授权链接'}}</button>
+    <text wx:if="{{connected !== true && !checking}}" class="research-note">在手机浏览器中打开链接，完成授权后返回此页即可检查连接。</text>
+    <button wx:elif="{{connected === true}}" class="research-compact link" bindtap="copyAuthLink" disabled="{{authorizing}}">{{authorizing ? '正在获取链接…' : '复制重新授权链接'}}</button>
+  </view>
+  <text class="research-title">设备同步记录</text>
+  <text class="research-intro">下方显示已保存的授权和同步时间。个别数据暂不可用时，可在上方检查 Oura 的实时连接。</text>
+  <block wx:if="{{loading && !connections.length}}"><view class="research-skeleton vm-shimmer" wx:for="{{[1,2,3]}}" wx:key="*this" aria-hidden="true"></view></block>
+  <text class="research-note" wx:if="{{loading && !connections.length}}">正在读取设备同步记录…</text>
+  <view wx:if="{{catalogError}}" class="research-card">
+    <text class="research-copy research-error">{{catalogError}}</text>
+    <button class="research-button" bindtap="refresh">重新加载</button>
+  </view>
+  <view class="research-card" wx:for="{{connections}}" wx:key="key">
+    <view class="research-heading-row">
+      <text class="research-title">{{item.name}}</text>
+      <text class="research-copy">{{item.status}}</text>
+    </view>
+    <text class="research-copy">最后同步 {{item.lastSync}}</text>
+    <view class="research-row" wx:for="{{item.capabilities}}" wx:for-item="capability" wx:key="key">
+      <text>{{capability.name}}</text><text>{{capability.status}}</text>
+    </view>
+  </view>
+  <button class="research-button" bindtap="openQuality">查看数据覆盖与质量 →</button>
+</view>

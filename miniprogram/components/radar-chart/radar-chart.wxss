@@ -1,0 +1,13 @@
+.radar-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.radar-canvas {
+  width: 100%;
+  max-width: 310px;
+  height: 520rpx;
+  max-height: 260px;
+}

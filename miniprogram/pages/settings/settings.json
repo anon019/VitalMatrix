@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "设置",
   "enablePullDownRefresh": true,
-  "backgroundColor": "#F5F5F5",
-  "backgroundTextStyle": "dark"
+  "backgroundColor": "#EEF3F1",
+  "backgroundTextStyle": "dark",
+  "backgroundColorTop": "#12372B"
 }

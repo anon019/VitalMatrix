@@ -1,6 +1,43 @@
 <!-- pages/nutrition-detail/nutrition-detail.wxml -->
 <!-- 设计概念：自然餐桌 Natural Table - 详情页 -->
-<view class="page-container">
+<template name="photo-progress">
+  <view class="photo-progress">
+    <view class="recognition-head">
+      <text>{{uploadState === 'compressing' ? '正在准备图片' : uploadState === 'uploading' ? (uploadProgress === 100 ? '正在保存记录' : '正在上传 ' + uploadProgress + '%') : preview ? '正在生成营养评价' : '照片已保存，正在识别食物'}}</text>
+      <text class="progress-time">{{analysisElapsedText}}</text>
+    </view>
+    <view class="recognition-stepper">
+      <view class="rec-step {{uploadState === 'compressing' ? 'is-active' : 'is-done'}}"><view class="rec-step-dot"></view>准备图片</view>
+      <view class="rec-step-line"></view>
+      <view class="rec-step {{uploadState === 'compressing' ? '' : uploadState === 'uploading' ? 'is-active' : 'is-done'}}"><view class="rec-step-dot"></view>上传保存</view>
+      <view class="rec-step-line"></view>
+      <view class="rec-step {{preview ? 'is-done' : uploadState === 'uploading' || uploadState === 'compressing' ? '' : 'is-active'}}"><view class="rec-step-dot"></view>AI 识图</view>
+      <view class="rec-step-line"></view>
+      <view class="rec-step {{preview ? 'is-active' : ''}}"><view class="rec-step-dot"></view>营养评价</view>
+    </view>
+    <view wx:if="{{uploadState === 'uploading'}}" class="upload-track"><view class="upload-fill" style="width: {{uploadProgress}}%"></view></view>
+  </view>
+</template>
+
+<template name="insight-placeholder">
+  <view class="card pending-card" aria-hidden="true">
+    <view class="sk-line sk-title"></view>
+    <view class="sk-line"></view>
+    <view class="sk-line sk-short"></view>
+  </view>
+</template>
+
+<block wx:if="{{mealTypeLabel === '加餐'}}">
+  <view wx:if="{{uploadState && analysisStatus === 'processing'}}" class="photo-hero snack-hero" bindtap="previewHero">
+    <image wx:if="{{heroImage}}" src="{{heroImage}}" mode="aspectFill" class="hero-image {{heroLoaded ? 'is-loaded' : ''}}" bindload="onImageLoad" binderror="onImageError" />
+    <block wx:if="{{!coreTimedOut && uploadState !== 'upload_error'}}">
+      <view class="hero-scan" aria-hidden="true"></view>
+      <template is="photo-progress" data="{{uploadState, uploadProgress, preview, analysisElapsedText}}" />
+    </block>
+  </view>
+  <include src="./snack-detail.wxml" />
+</block>
+<view wx:else class="page-container">
   <!-- 装饰背景 -->
   <view class="bg-decoration">
     <view class="bg-circle circle-1"></view>
@@ -8,7 +45,24 @@
   </view>
 
   <!-- 加载状态 -->
-  <view wx:if="{{loading}}" class="loading-container">
+  <view wx:if="{{loading && openingCard}}" class="content">
+    <view class="photo-hero {{openingCard.thumbnail_path ? '' : 'is-placeholder'}}" bindtap="previewHero">
+      <image wx:if="{{openingCard.thumbnail_path}}" src="{{openingCard.thumbnail_path}}" mode="aspectFill" class="hero-image hero-preview" />
+      <view class="hero-overlay">
+        <view class="hero-info">
+          <view class="meal-type-pill">{{openingCard.meal_type_label}}</view>
+          <text class="meal-datetime">{{openingCard.meal_time_formatted}}</text>
+        </view>
+      </view>
+    </view>
+    <view class="main-content">
+      <view class="card recognition">
+        <text wx:if="{{!openingCard.analysis_status}}" class="estimate">{{openingCard.total_calories}} kcal</text>
+        <text class="recognition-note">正在读取本餐详情…</text>
+      </view>
+    </view>
+  </view>
+  <view wx:elif="{{loading}}" class="loading-container">
     <view class="loading-bowl">
       <view class="bowl-body"></view>
       <view class="steam steam-1"></view>
@@ -26,12 +80,14 @@
 
   <view wx:elif="{{meal}}" class="content">
     <!-- 餐食照片区域 - 沉浸式设计 -->
-    <view class="photo-hero {{imageLoadFailed || !meal.photo_path ? 'is-placeholder' : ''}}">
+    <view class="photo-hero {{!heroImage || imageLoadFailed ? 'is-placeholder' : ''}}" bindtap="previewHero">
+      <image wx:if="{{openingCard && openingCard.thumbnail_path}}" class="hero-image hero-preview" src="{{openingCard.thumbnail_path}}" mode="aspectFill" aria-hidden="true" />
       <image
-        wx:if="{{meal.photo_path && !imageLoadFailed}}"
-        class="hero-image"
-        src="{{meal.photo_path}}"
+        wx:if="{{heroImage && !imageLoadFailed}}"
+        class="hero-image {{heroLoaded ? 'is-loaded' : ''}}"
+        src="{{heroImage}}"
         mode="aspectFill"
+        bindload="onImageLoad"
         binderror="onImageError"
       />
       <view wx:else class="no-image">
@@ -43,39 +99,75 @@
           <text wx:else class="no-image-text">本餐没有可展示的照片</text>
         </view>
       </view>
-      <!-- 渐变遮罩和信息 -->
-      <view class="hero-overlay">
+      <block wx:if="{{analysisStatus === 'processing' && !coreTimedOut && uploadState !== 'upload_error'}}">
+        <view wx:if="{{heroImage}}" class="hero-scan" aria-hidden="true"></view>
+        <template is="photo-progress" data="{{uploadState, uploadProgress, preview, analysisElapsedText}}" />
+      </block>
+      <view class="hero-overlay {{analysisStatus === 'processing' ? 'is-processing' : ''}}">
         <view class="hero-info">
-          <view class="meal-type-pill">{{mealTypeLabel}}</view>
+          <view class="meal-type-pill" bindlongpress="showAnalysisTiming">{{mealTypeLabel}}</view>
           <text class="meal-datetime">{{mealTimeFormatted}}</text>
         </view>
       </view>
     </view>
 
-    <!-- 主内容区域 -->
     <view class="main-content">
+      <view wx:if="{{uploadState === 'upload_error'}}" class="card recognition">
+        <text class="recognition-title">照片上传未完成</text>
+        <text class="recognition-note">{{uploadError}}</text>
+        <button class="recommend-retry-btn" bindtap="retryUpload">重新上传</button>
+      </view>
+      <view wx:elif="{{analysisStatus === 'failed'}}" class="card recognition">
+        <text class="recognition-title">这次没能完成识别</text>
+        <text class="recognition-note">本餐已保存。刷新只会查询结果，不会重新上传照片。</text>
+        <button class="recommend-retry-btn" bindtap="retryLoad">刷新结果</button>
+        <button class="btn-danger" bindtap="deleteMeal">删除记录</button>
+      </view>
+      <view wx:elif="{{coreTimedOut}}" class="card recognition">
+        <text class="recognition-title">照片已保存，结果还未同步</text>
+        <button class="recommend-retry-btn" bindtap="retryLoad">刷新结果</button>
+      </view>
+      <block wx:elif="{{analysisStatus === 'processing' && !preview}}">
+        <view class="card pending-card" aria-hidden="true">
+          <view class="sk-line sk-title"></view>
+          <view class="overview-primary-row"><view class="sk-line sk-energy"></view><view class="sk-line sk-energy"></view></view>
+          <view class="macro-row"><view wx:for="{{[1,2,3]}}" wx:key="index" class="sk-line sk-macro"></view></view>
+        </view>
+        <view class="card pending-card" aria-hidden="true">
+          <view class="sk-line sk-title"></view>
+          <view wx:for="{{[1,2]}}" wx:key="index" class="sk-line sk-food"></view>
+        </view>
+        <template is="insight-placeholder" />
+      </block>
+      <block wx:if="{{analysisStatus === 'completed' || preview}}">
       <!-- 营养概览卡片 -->
-      <view class="card nutrition-card overview-card anim-slide-up" style="animation-delay: 0ms;">
+      <view class="card nutrition-card overview-card">
         <view class="card-header green-theme">
           <text class="card-title">本餐概览</text>
-          <view wx:if="{{analysis.nutrition_analysis}}" class="overview-rating">
-            <text>{{analysis.nutrition_analysis.overall_rating}}</text>
-            <text class="overview-rating-score">{{analysis.nutrition_analysis.overall_score}}分</text>
+          <text wx:if="{{preview}}" class="estimate-badge">{{coreTimedOut ? '初步估算' : '初步估算 · AI 正在生成个性评价'}}</text>
+          <view wx:elif="{{analysis.nutrition_analysis}}" class="overview-rating">
+            <text>{{overallRatingText}}</text>
+            <text class="overview-rating-score">{{overallScoreText}}分</text>
           </view>
         </view>
         <view class="card-body">
           <view class="nutrition-showcase">
             <view class="overview-primary-row">
               <view class="calorie-display">
-                <text class="overview-eyebrow">预计热量</text>
+                <text class="overview-eyebrow">个人摄入 · 预计热量</text>
                 <view class="calorie-value-row">
                   <text class="calorie-number">{{calorieRangeText}}</text>
                   <text class="calorie-unit">千卡</text>
                 </view>
               </view>
-              <view wx:if="{{analysis.nutrition_analysis}}" class="score-display overview-score">
-                <text class="overview-eyebrow">综合评分</text>
-                <view><text class="score-number" style="color: {{ratingScoreColor}}">{{analysis.nutrition_analysis.overall_score}}</text><text class="score-suffix"> / 100</text></view>
+              <view wx:if="{{preview}}" class="score-display overview-score">
+                <text class="overview-eyebrow">本餐结构评分</text>
+                <text wx:if="{{coreTimedOut}}">—</text>
+                <view wx:else class="sk-line sk-score"></view>
+              </view>
+              <view wx:elif="{{analysis.nutrition_analysis}}" class="score-display overview-score">
+                <text class="overview-eyebrow">本餐结构评分</text>
+                <view><text class="score-number" style="color: {{ratingScoreColor}}">{{overallScoreText}}</text><text class="score-suffix"> / 100</text></view>
               </view>
             </view>
             <!-- 宏量元素 -->
@@ -98,23 +190,28 @@
             <text class="fiber-icon">🌾</text>
             <text class="fiber-text">膳食纤维 {{meal.total_fiber}}g</text>
           </view>
-          <view wx:if="{{overallConclusion}}" class="meal-brief">
+          <view wx:if="{{preview && !coreTimedOut}}" class="meal-brief" aria-hidden="true">
+            <view class="sk-line sk-title"></view><view class="sk-line"></view><view class="sk-line sk-short"></view>
+          </view>
+          <view wx:elif="{{overallConclusion}}" class="meal-brief">
             <view class="meal-brief-head">
               <text class="meal-brief-label">本餐速览</text>
               <text class="confidence-badge {{confidenceClass}}">{{confidenceLabel}}</text>
             </view>
             <text class="meal-brief-text">{{overallConclusion}}</text>
           </view>
+          <view class="intake-scope">营养数值按个人摄入口径展示，共餐份量由分析估算。</view>
           <view wx:if="{{portionAssumption}}" class="portion-assumption">
-            <text class="portion-assumption-label">份量估算依据</text>
+            <text class="portion-assumption-label">个人份 · 份量估算依据</text>
             <text class="portion-assumption-text">{{portionAssumption}}</text>
           </view>
+          <text wx:if="{{estimateNote && estimateNote !== portionAssumption}}" class="estimate-note">{{estimateNote}}</text>
         </view>
       </view>
 
       <!-- AI 分析区域 -->
       <view wx:if="{{analysis}}" class="analysis-area">
-        <view class="detail-section-heading anim-slide-up" style="animation-delay: 50ms;">
+        <view class="detail-section-heading">
           <view>
             <text class="detail-section-kicker">MEAL ANALYSIS</text>
             <text class="detail-section-title">本餐识别与分析</text>
@@ -123,7 +220,7 @@
         </view>
 
         <!-- 识别的食物卡片 -->
-        <view wx:if="{{analysis.identified_foods && analysis.identified_foods.length > 0}}" class="card foods-card anim-slide-up" style="animation-delay: 120ms;">
+        <view wx:if="{{analysis.identified_foods && analysis.identified_foods.length > 0}}" class="card foods-card">
           <view class="card-header blue-theme">
             <text class="card-icon">🍱</text>
             <text class="card-title">识别的食物</text>
@@ -133,14 +230,11 @@
             <view class="foods-list">
               <view wx:for="{{analysis.identified_foods}}" wx:key="index" class="food-item">
                 <view class="food-main">
-                  <text class="food-name">{{item.name}}</text>
-                  <view class="food-weight-tag">约 {{item.weight_g}}g</view>
+                  <view class="food-name-group"><view class="food-dot food-dot-{{item.color}}"></view><text class="food-name">{{item.name}}</text></view>
+                  <view class="food-weight-tag">{{item.weightText}}</view>
+                  <view class="food-calories"><text class="cal-value">{{item.calories}}</text><text class="cal-unit">kcal</text></view>
                 </view>
                 <view class="food-stats">
-                  <view class="food-calories">
-                    <text class="cal-value">{{item.calories}}</text>
-                    <text class="cal-unit">kcal</text>
-                  </view>
                   <view class="food-macros">
                     <text class="macro-item">P {{item.protein}}g</text>
                     <text class="macro-sep">·</text>
@@ -158,72 +252,37 @@
           </view>
         </view>
 
-        <!-- 营养分析卡片 -->
-        <view wx:if="{{analysis.nutrition_analysis}}" class="card analysis-card anim-slide-up" style="animation-delay: 180ms;">
-          <view class="card-header purple-theme">
-            <text class="card-icon">📊</text>
-            <text class="card-title">营养分析</text>
-          </view>
+        <!-- 营养网格：餐级汇总优先，缺失不作零值 -->
+        <view class="card nutrient-card">
+          <view class="card-header"><text class="card-title">营养信息</text><text class="card-count">个人份估算</text></view>
           <view class="card-body">
-            <view class="analysis-list">
-              <!-- 碳水分析 -->
-              <view class="analysis-item analysis-carbs">
-                <view class="analysis-top">
-                  <view class="analysis-label">
-                    <text class="label-emoji">🍚</text>
-                    <text class="label-text">碳水化合物</text>
-                  </view>
-                  <view class="analysis-rating {{carbsRatingClass}}">
-                    <view class="rating-dot"></view>
-                    <text>{{analysis.nutrition_analysis.carbs_analysis.rating}}</text>
-                  </view>
-                </view>
-                <text class="analysis-comment">{{analysis.nutrition_analysis.carbs_analysis.comment}}</text>
-              </view>
-              <!-- 蛋白质分析 -->
-              <view class="analysis-item analysis-protein">
-                <view class="analysis-top">
-                  <view class="analysis-label">
-                    <text class="label-emoji">🥩</text>
-                    <text class="label-text">蛋白质</text>
-                  </view>
-                  <view class="analysis-rating {{proteinRatingClass}}">
-                    <view class="rating-dot"></view>
-                    <text>{{analysis.nutrition_analysis.protein_analysis.rating}}</text>
-                  </view>
-                </view>
-                <text class="analysis-comment">{{analysis.nutrition_analysis.protein_analysis.comment}}</text>
-              </view>
-              <!-- 脂肪分析 -->
-              <view class="analysis-item analysis-fat">
-                <view class="analysis-top">
-                  <view class="analysis-label">
-                    <text class="label-emoji">🥑</text>
-                    <text class="label-text">脂肪</text>
-                  </view>
-                  <view class="analysis-rating {{fatRatingClass}}">
-                    <view class="rating-dot"></view>
-                    <text>{{analysis.nutrition_analysis.fat_analysis.rating}}</text>
-                  </view>
-                </view>
-                <text class="analysis-comment">{{analysis.nutrition_analysis.fat_analysis.comment}}</text>
+            <view class="nutrient-grid">
+              <view wx:for="{{nutrientGrid}}" wx:key="key" class="nutrient-cell {{item.hasValue ? '' : 'is-unestimated'}}">
+                <text class="nutrient-label">{{item.label}}</text>
+                <view class="nutrient-amount"><text class="nutrient-value">{{item.value}}</text><text wx:if="{{item.unit}}" class="nutrient-unit">{{item.unit}}</text></view>
+                <text wx:if="{{item.partial}}" class="nutrient-partial">部分食物小计</text>
               </view>
             </view>
-            <!-- 钠警告 -->
-            <view wx:if="{{analysis.nutrition_analysis.sodium_warning && analysis.nutrition_analysis.sodium_comment}}" class="sodium-alert">
-              <text class="alert-icon">⚠️</text>
-              <text class="alert-text">{{analysis.nutrition_analysis.sodium_comment}}</text>
-            </view>
+            <text class="nutrient-footnote">— 表示未估算。部分食物小计仅含已有数值，不代表本餐完整总量。</text>
           </view>
         </view>
 
+        <template wx:if="{{preview && !coreTimedOut}}" is="insight-placeholder" />
+        <block wx:if="{{!preview}}">
         <!-- 健康洞察卡片 -->
-        <view wx:if="{{strengths.length || weaknesses.length || riskFactors.length || uncertaintyNotes.length}}" class="card insights-card anim-slide-up" style="animation-delay: 240ms;">
+        <view wx:if="{{nutritionAnalysis || strengths.length || weaknesses.length || riskFactors.length || riskLevel || uncertaintyNotes.length || analysis.recommendations.action_items.length}}" class="card insights-card management-card">
           <view class="card-header teal-theme">
             <text class="card-icon">💡</text>
-            <text class="card-title">健康洞察</text>
+            <text class="card-title">健康管理建议</text>
           </view>
           <view class="card-body">
+            <view wx:if="{{nutritionAnalysis}}" class="structure-summary">
+              <view class="structure-heading"><text class="structure-rating">{{overallRatingText}} · {{overallScoreText}} 分</text><text class="structure-label">本餐结构质量</text></view>
+              <text class="structure-note">评分评价本餐搭配；全天蛋白与热量缺口仅在全天进度展示，不再次扣分。</text>
+              <text wx:if="{{nutritionAnalysis.overall_comment}}" class="structure-comment">{{nutritionAnalysis.overall_comment}}</text>
+            </view>
+            <text wx:if="{{strengths.length || weaknesses.length || riskFactors.length || riskLevel || uncertaintyNotes.length}}" class="management-subtitle">健康洞察</text>
+            <text wx:if="{{riskLevel}}" class="risk-level">风险等级：{{riskLevel}}</text>
             <view wx:if="{{strengths.length}}" class="insight-group">
               <view class="group-header good"><text class="group-icon">✅</text><text class="group-title">优点</text></view>
               <view class="insight-list">
@@ -248,50 +307,6 @@
                 <view wx:for="{{uncertaintyNotes}}" wx:key="index" class="insight-item"><text class="insight-bullet">•</text><text class="insight-text">{{item}}</text></view>
               </view>
             </view>
-          </view>
-        </view>
-
-        <!-- 饮食建议卡片 -->
-        <view wx:if="{{showRecommendationSection}}" class="recommend-section-intro anim-slide-up" style="animation-delay: 280ms;">
-          <text class="detail-section-kicker">NEXT 24 HOURS</text>
-          <text class="detail-section-title">接下来怎么吃</text>
-          <text class="detail-section-copy">基于本餐与近期饮食生成，不代表已经吃过的餐食。</text>
-        </view>
-        <view wx:if="{{showRecommendationSection}}" class="card recommend-card anim-slide-up" style="animation-delay: 300ms;">
-          <view class="card-header green-theme">
-            <text class="card-icon">📝</text>
-            <view class="recommend-title-wrap">
-              <text class="card-title">个性化饮食建议</text>
-              <text class="recommend-kicker">覆盖接下来 24 小时</text>
-            </view>
-          </view>
-          <view class="card-body">
-            <view wx:if="{{analysisStatus === 'completed' && (recommendationStatus === 'pending' || recommendationStatus === 'processing') && !recommendationTimedOut}}" class="recommend-status is-loading">
-              <view class="recommend-status-spinner"></view>
-              <view class="recommend-status-copy">
-                <text class="recommend-status-title">识图完成，饮食建议生成中</text>
-                <text class="recommend-status-hint">正在结合近期饮食生成建议，可以继续查看本餐分析</text>
-              </view>
-            </view>
-
-            <view wx:if="{{recommendationStatus === 'failed'}}" class="recommend-status is-error">
-              <view class="recommend-status-copy">
-                <text class="recommend-status-title">饮食建议生成失败，可重试</text>
-                <text wx:if="{{analysisError}}" class="recommend-status-hint">{{analysisError}}</text>
-              </view>
-              <button class="recommend-retry-btn" bindtap="retryRecommendations" disabled="{{retryingRecommendations}}">{{retryingRecommendations ? '正在重新生成…' : '重新生成建议'}}</button>
-            </view>
-
-            <view wx:if="{{recommendationTimedOut}}" class="recommend-status is-waiting">
-              <text class="recommend-status-title">建议仍在后台生成，稍后进入详情即可查看</text>
-              <text class="recommend-status-hint">不会影响已经完成的本餐分析，也无需重新上传图片</text>
-            </view>
-
-            <!-- 总结 -->
-            <view wx:if="{{analysis.recommendations.summary}}" class="summary-box">
-              <text class="summary-text">{{analysis.recommendations.summary}}</text>
-            </view>
-
             <!-- 行动清单 -->
             <view wx:if="{{analysis.recommendations.action_items && analysis.recommendations.action_items.length > 0}}" class="action-section">
               <view class="section-label">
@@ -302,11 +317,136 @@
                 <view wx:for="{{analysis.recommendations.action_items}}" wx:key="index" class="action-item priority-{{item.priority}}">
                   <view class="action-header">
                     <text class="action-number">{{index + 1}}</text>
-                    <text class="action-text">{{item.action}}</text>
+                    <text class="action-priority">{{item.priorityLabel}}</text><text class="action-text">{{item.action}}</text>
                   </view>
                   <text class="action-rationale">{{item.rationale}}</text>
                 </view>
               </view>
+            </view>
+
+          </view>
+        </view>
+
+        <!-- 全天进度独立于本餐评分，不预先计入乳清或推荐餐单 -->
+        <view class="card daily-progress-card">
+          <view class="card-header"><text class="card-title">全天进度</text><text class="card-count">增肌减脂</text></view>
+          <view class="card-body">
+            <text class="progress-context">本次分析时的当日已记录摄入，非全天完整摄入。</text>
+            <view wx:for="{{dailyProgress}}" wx:key="key" class="daily-metric">
+              <view class="daily-metric-heading"><text class="daily-metric-label">{{item.label}}</text><view><text class="daily-consumed">{{item.consumed}}</text><text class="daily-target"> / {{item.target}} {{item.unit}}</text></view></view>
+              <view wx:if="{{item.hasProgress}}" class="daily-track"><view class="daily-fill daily-fill-{{item.key}}" style="width: {{item.percent}}%;"></view></view>
+              <text class="daily-gap">{{item.gapText}}</text>
+            </view>
+            <view wx:if="{{analysis.recommendations.summary}}" class="daily-summary">
+              <text class="management-subtitle">全天摄入与后续安排</text>
+              <text class="daily-note">{{analysis.recommendations.summary}}</text>
+            </view>
+            <text wx:if="{{dailyProgressNote}}" class="daily-note">{{dailyProgressNote}}</text>
+            <text class="daily-note">抗阻日练后乳清另计，记录后才计入已摄入。</text>
+            <view class="goal-reference">
+              <text class="goal-reference-title">阶段目标参考</text>
+              <text>全日 1750–1950 kcal · 蛋白 160–180g</text>
+              <text>午餐约 900–1050 kcal，优先提高蛋白密度；单餐不以蛋白克数判定及格。</text>
+              <text>晚餐 18:00–18:30，戒主食；约 500–650 kcal / 蛋白 55–70g 方向。</text>
+              <text class="goal-reference-note">以上为当前阶段参考，进度数值按本次分析返回的目标展示；缺失项显示 —。</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 营养分析卡片 -->
+        <view wx:if="{{analysis.nutrition_analysis}}" class="card analysis-card">
+          <view class="card-header purple-theme">
+            <text class="card-icon">📊</text>
+            <text class="card-title">营养分析</text>
+          </view>
+          <view class="card-body">
+            <view class="analysis-list">
+              <!-- 碳水分析 -->
+              <view wx:if="{{analysis.nutrition_analysis.carbs_analysis}}" class="analysis-item analysis-carbs">
+                <view class="analysis-top">
+                  <view class="analysis-label">
+                    <text class="label-emoji">🍚</text>
+                    <text class="label-text">碳水化合物</text>
+                  </view>
+                  <view class="analysis-rating {{carbsRatingClass}}">
+                    <view class="rating-dot"></view>
+                    <text>{{analysis.nutrition_analysis.carbs_analysis.rating}}</text>
+                  </view>
+                </view>
+                <text class="analysis-comment">{{analysis.nutrition_analysis.carbs_analysis.comment}}</text>
+              </view>
+              <!-- 蛋白质分析 -->
+              <view wx:if="{{analysis.nutrition_analysis.protein_analysis}}" class="analysis-item analysis-protein">
+                <view class="analysis-top">
+                  <view class="analysis-label">
+                    <text class="label-emoji">🥩</text>
+                    <text class="label-text">蛋白质</text>
+                  </view>
+                  <view class="analysis-rating {{proteinRatingClass}}">
+                    <view class="rating-dot"></view>
+                    <text>{{analysis.nutrition_analysis.protein_analysis.rating}}</text>
+                  </view>
+                </view>
+                <text class="analysis-comment">{{analysis.nutrition_analysis.protein_analysis.comment}}</text>
+                <text class="structure-note">分项保留本次分析原文；全天蛋白分餐完成，单餐克数不作为本餐结构分的额外扣分项。</text>
+              </view>
+              <!-- 脂肪分析 -->
+              <view wx:if="{{analysis.nutrition_analysis.fat_analysis}}" class="analysis-item analysis-fat">
+                <view class="analysis-top">
+                  <view class="analysis-label">
+                    <text class="label-emoji">🥑</text>
+                    <text class="label-text">脂肪</text>
+                  </view>
+                  <view class="analysis-rating {{fatRatingClass}}">
+                    <view class="rating-dot"></view>
+                    <text>{{analysis.nutrition_analysis.fat_analysis.rating}}</text>
+                  </view>
+                </view>
+                <text class="analysis-comment">{{analysis.nutrition_analysis.fat_analysis.comment}}</text>
+              </view>
+            </view>
+            <!-- 钠警告 -->
+            <view wx:if="{{analysis.nutrition_analysis.sodium_warning && analysis.nutrition_analysis.sodium_comment}}" class="sodium-alert">
+              <text class="alert-icon">⚠️</text>
+              <text class="alert-text">{{analysis.nutrition_analysis.sodium_comment}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 饮食建议卡片 -->
+        <view wx:if="{{showRecommendationSection}}" class="recommend-section-intro">
+          <text class="detail-section-kicker">NEXT 24 HOURS</text>
+          <text class="detail-section-title">接下来怎么吃</text>
+          <text class="detail-section-copy">基于本餐与近期饮食生成，不代表已经吃过的餐食。</text>
+        </view>
+        <view wx:if="{{showRecommendationSection}}" class="card recommend-card">
+          <view class="card-header green-theme">
+            <text class="card-icon">📝</text>
+            <view class="recommend-title-wrap">
+              <text class="card-title">个性化饮食建议</text>
+              <text class="recommend-kicker">覆盖接下来 24 小时</text>
+            </view>
+          </view>
+          <view class="card-body">
+            <view wx:if="{{(recipesStatus === 'pending' || recipesStatus === 'processing') && !recommendationTimedOut}}" class="recommend-status is-loading">
+              <view class="recommend-status-spinner"></view>
+              <view class="recommend-status-copy">
+                <text class="recommend-status-title">本餐分析已就绪，详细菜谱生成中</text>
+                <text class="recommend-status-hint">下方初步提示可先参考，食材与做法就绪后会自动补全</text>
+              </view>
+            </view>
+
+            <view wx:if="{{recipesStatus === 'failed'}}" class="recommend-status is-error">
+              <view class="recommend-status-copy">
+                <text class="recommend-status-title">详细菜谱生成失败，可重试</text>
+                <text wx:if="{{analysisError}}" class="recommend-status-hint">{{analysisError}}</text>
+              </view>
+              <button class="recommend-retry-btn" bindtap="retryRecommendations" disabled="{{retryingRecommendations}}">{{retryingRecommendations ? '正在重新生成…' : '重新生成建议'}}</button>
+            </view>
+
+            <view wx:if="{{recommendationTimedOut}}" class="recommend-status is-waiting">
+              <text class="recommend-status-title">详细菜谱尚未就绪，请稍后刷新查看</text>
+              <text class="recommend-status-hint">不会影响已经完成的本餐分析，也无需重新上传图片</text>
             </view>
 
             <!-- 补水提醒 -->
@@ -316,14 +456,14 @@
             </view>
 
             <!-- 后续餐单：餐次名称与数量均以后端返回为准 -->
-            <view wx:if="{{nextMealRecipes && nextMealRecipes.length > 0}}" class="next-meals-section">
+            <view wx:if="{{hasReadyRecipes}}" class="next-meals-section">
               <view class="meal-plan-heading">
                 <text class="meal-plan-title">未来三餐</text>
                 <text class="meal-plan-subtitle">结合近期饮食生成的未来 24 小时建议，不代表已经吃过</text>
               </view>
               <view class="meal-plan-tabs">
                 <view
-                  wx:for="{{nextMealRecipes}}"
+                  wx:for="{{recipeTabs}}"
                   wx:key="index"
                   class="meal-plan-tab meal-theme-{{item.meal_theme}} {{index == activeRecipeIndex ? 'active' : ''}}"
                   data-index="{{index}}"
@@ -335,25 +475,26 @@
                     <text class="meal-plan-tab-icon">{{item.meal_icon}}</text>
                   </view>
                   <text class="meal-plan-tab-name">{{item.meal_label}}</text>
+                  <text wx:if="{{item.day_label}}" class="meal-plan-tab-day">{{item.day_label}}</text>
                   <text class="meal-plan-tab-cal">{{item.total_calories}} 千卡</text>
                 </view>
               </view>
-              <view wx:for="{{nextMealRecipes}}" wx:key="index" wx:if="{{index == activeRecipeIndex}}" class="next-meal-card meal-theme-{{item.meal_theme}}">
+              <view wx:if="{{activeRecipe}}" class="next-meal-card meal-theme-{{activeRecipe.meal_theme}}">
                 <view class="meal-card-header">
                   <view class="meal-title-stack">
                     <view class="meal-header-eyebrow">
-                      <text class="meal-kicker">{{item.meal_icon}} {{item.meal_label}}</text>
-                      <view class="meal-calories-tag">建议 {{item.total_calories}} 千卡</view>
+                      <text class="meal-kicker">{{activeRecipe.meal_icon}} {{activeRecipe.day_label}}{{activeRecipe.meal_label}}</text>
+                      <view class="meal-calories-tag">建议 {{activeRecipe.total_calories}} 千卡</view>
                     </view>
-                    <text class="meal-title">{{item.menu_title}}</text>
+                    <text class="meal-title">{{activeRecipe.menu_title}}</text>
                     <view class="meal-meta-line">
-                      <text wx:if="{{item.timing}}" class="meal-timing">{{item.timing}}</text>
-                      <text class="meal-dish-count">{{item.dish_count}}道菜</text>
+                      <text wx:if="{{activeRecipe.timing}}" class="meal-timing">{{activeRecipe.timing}}</text>
+                      <text class="meal-dish-count">{{activeRecipe.dish_count}}道菜</text>
                     </view>
                   </view>
                 </view>
                 <view class="dishes-list">
-                  <view wx:for="{{item.dishes}}" wx:for-item="dish" wx:for-index="dishIndex" wx:key="dishIndex" class="dish-card">
+                  <view wx:for="{{activeRecipe.dishes}}" wx:for-item="dish" wx:for-index="dishIndex" wx:key="dishIndex" class="dish-card">
                     <view class="dish-top">
                       <view class="dish-name-wrap"><text class="dish-index">{{dishIndex + 1}}</text><text class="dish-name">{{dish.name}}</text></view>
                       <view class="dish-meta">
@@ -388,59 +529,66 @@
                     </view>
                   </view>
                 </view>
-                <view wx:if="{{!item.hasDetailedRecipes}}" class="recipe-availability-note">
+                <view wx:if="{{!activeRecipe.hasDetailedRecipes}}" class="recipe-availability-note">
                   <text class="recipe-note-label">菜谱详情</text>
                   <text class="recipe-note-copy">当前仅提供菜名、份量和营养值，详细食材与做法尚未补全。</text>
                 </view>
                 <!-- 主食推荐 -->
-                <view wx:if="{{item.staple && item.staple.name}}" class="staple-suggestion">
+                <view wx:if="{{activeRecipe.staple && activeRecipe.staple.name}}" class="staple-suggestion">
                   <text class="staple-icon">🍚</text>
                   <text class="staple-label">主食推荐</text>
-                  <text class="staple-text">{{item.staple.name}}</text>
+                  <text class="staple-text">{{activeRecipe.staple.name}}</text>
                 </view>
-                <view wx:if="{{item.flavor_profile || item.experience_note}}" class="meal-experience meal-experience-footer">
-                  <text wx:if="{{item.flavor_profile}}" class="meal-flavor">口味：{{item.flavor_profile}}</text>
-                  <text wx:if="{{item.experience_note}}" class="meal-experience-note">{{item.experience_note}}</text>
+                <view wx:if="{{activeRecipe.flavor_profile || activeRecipe.experience_note}}" class="meal-experience meal-experience-footer">
+                  <text wx:if="{{activeRecipe.flavor_profile}}" class="meal-flavor">口味：{{activeRecipe.flavor_profile}}</text>
+                  <text wx:if="{{activeRecipe.experience_note}}" class="meal-experience-note">{{activeRecipe.experience_note}}</text>
                 </view>
                 <!-- 搭配原因 -->
-                <view wx:if="{{item.why_this_menu}}" class="meal-reason">
+                <view wx:if="{{activeRecipe.why_this_menu}}" class="meal-reason">
                   <text class="reason-label">为什么这样搭配</text>
-                  <text class="reason-text">{{item.why_this_menu}}</text>
+                  <text class="reason-text">{{activeRecipe.why_this_menu}}</text>
                 </view>
               </view>
             </view>
 
             <!-- 下一餐简单建议（next_meal_tips格式） -->
-            <view wx:if="{{!nextMealRecipes.length && nextMealTips && nextMealTips.length > 0}}" class="next-meal-tips">
-              <view class="section-label">
-                <text class="label-icon">💡</text>
-                <text class="label-text">未来 24 小时简要建议</text>
-              </view>
-              <view class="tips-list">
-                <view wx:for="{{nextMealTips}}" wx:key="index" class="tip-item">
-                  <view class="tip-header">
-                    <text class="tip-meal">{{item.meal}}</text>
-                  </view>
-                  <text class="tip-suggestion">{{item.suggestion}}</text>
-                  <view wx:if="{{item.health_benefit}}" class="tip-benefit">
-                    <text class="benefit-icon">💚</text>
-                    <text class="benefit-text">{{item.health_benefit}}</text>
+            <view wx:if="{{nextMealTips && nextMealTips.length > 0}}" class="next-meal-tips">
+              <button wx:if="{{hasReadyRecipes}}" class="recommend-regenerate-btn" bindtap="toggleBriefTips" aria-expanded="{{showBriefTips}}">{{showBriefTips ? '收起' : '查看'}}{{tipsAreRecipeSummary ? '详版摘要·非独立菜单' : '原分析简要建议'}}</button>
+              <view wx:if="{{!hasReadyRecipes || showBriefTips}}">
+                <view class="section-label">
+                  <text class="label-icon">💡</text>
+                  <text class="label-text">{{hasReadyRecipes ? (tipsAreRecipeSummary ? '详版摘要·非独立菜单' : '原分析的简要建议') : '未来三餐初步提示'}}</text>
+                </view>
+                <text wx:if="{{hasReadyRecipes}}" class="detail-section-copy">{{tipsAreRecipeSummary ? '以下为上方详细菜谱的摘要，无需再额外执行一份菜单。' : '保留本餐分析时的原始提示，可能与详细菜谱不同；请以上方详细菜谱为主。'}}</text>
+                <view class="tips-list">
+                  <view wx:for="{{nextMealTips}}" wx:key="index" class="tip-item">
+                    <view class="tip-header">
+                      <text class="tip-meal">{{item.meal}}</text>
+                    </view>
+                    <text class="tip-suggestion">{{item.suggestion}}</text>
+                    <view wx:if="{{item.health_benefit}}" class="tip-benefit">
+                      <text class="benefit-icon">💚</text>
+                      <text class="benefit-text">{{item.health_benefit}}</text>
+                    </view>
                   </view>
                 </view>
               </view>
             </view>
 
-            <view wx:if="{{recommendationStatus === 'completed' && !hasRecommendationContent}}" class="recommend-empty">
-              <text>建议已生成，暂时没有额外需要调整的项目</text>
+            <view wx:if="{{recipesStatus === 'completed' && !hasReadyRecipes}}" class="recommend-empty">
+              <text>详细菜谱暂未返回，请刷新查看；本餐分析和已返回提示仍可查看。</text>
+              <button class="recommend-retry-btn" bindtap="retryLoad">刷新详情</button>
             </view>
 
-            <button wx:if="{{recommendationStatus === 'completed'}}" class="recommend-regenerate-btn" bindtap="confirmRegenerateRecommendations" disabled="{{retryingRecommendations}}">重新生成建议</button>
+            <button wx:if="{{recipesStatus === 'completed'}}" class="recommend-regenerate-btn" bindtap="confirmRegenerateRecommendations" disabled="{{retryingRecommendations}}">重新生成建议</button>
           </view>
         </view>
+        </block>
       </view>
+      </block>
 
       <!-- 用户备注 -->
-      <view wx:if="{{meal.notes}}" class="card notes-card anim-slide-up" style="animation-delay: 360ms;">
+      <view wx:if="{{meal.notes}}" class="card notes-card">
         <view class="card-header gray-theme">
           <text class="card-icon">📌</text>
           <text class="card-title">备注</text>
@@ -451,7 +599,7 @@
       </view>
 
       <!-- 操作按钮 -->
-      <view class="action-buttons anim-slide-up" style="animation-delay: 420ms;">
+      <view wx:if="{{analysisStatus === 'completed'}}" class="action-buttons">
         <button class="btn-primary" bindtap="generatePoster" disabled="{{generatingPoster || posterGenerationBlocked}}">
           <text class="btn-text">{{generatingPoster ? '正在设计海报…' : posterUrl ? '查看精美海报' : '生成精美海报'}}</text>
         </button>

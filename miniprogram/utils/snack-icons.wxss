@@ -1,0 +1,14 @@
+/* 两页共用的本地矢量图，组合缩略图也复用同一对图形。 */
+.snack-shaker, .snack-scoop {
+  background-position: center;
+  background-size: 90% 90%;
+  background-repeat: no-repeat;
+}
+.snack-shaker {
+  background-color: #fff0d4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg stroke='%23723815' stroke-width='3' stroke-linejoin='round'%3E%3Cpath fill='%23fffaf0' d='M18 24H62L57 68Q56 73 51 73H29Q24 73 23 68Z'/%3E%3Cpath fill='%23ffb334' d='M19 33H61L58 63H22Z'/%3E%3Cpath fill='%23e67118' d='M19 20L28 12H47L56 10L61 20Z'/%3E%3Crect x='27' y='6' width='19' height='8' rx='3' fill='%23ffca64'/%3E%3Crect x='15' y='18' width='50' height='9' rx='3' fill='%23ffca64'/%3E%3Cpath d='M28 41L33 55L40 43L47 55L52 41' fill='none' stroke-width='5' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
+}
+.snack-scoop {
+  background-color: #e3eeff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg stroke='%231b407e' stroke-width='3' stroke-linejoin='round'%3E%3Cpath fill='%2376b8ff' d='M39 41L65 11C71 5 79 14 73 20L45 46Z'/%3E%3Cpath fill='%23fff' d='M6 37Q10 25 17 25Q24 12 34 22Q42 22 49 37Z'/%3E%3Cpath fill='%23356ada' d='M5 35Q28 39 52 35L49 62Q48 69 28 69Q9 69 8 62Z'/%3E%3Cpath d='M6 36Q28 40 51 36' fill='none' stroke='%2396ccff' stroke-width='3'/%3E%3Cpath d='M28 46A8 8 0 1 0 28 58M35 47V60M35 53Q36 47 42 47' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
+}

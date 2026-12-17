@@ -3,187 +3,219 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Health 微信小程序前端架构图</title>
+  <title>Health 小程序前端架构 · v0.6.0</title>
   <link rel="icon" href="data:,">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { min-height: 100vh; padding: 32px; color: #fff; background: #020617; font-family: 'JetBrains Mono', monospace; }
-    .container { max-width: 1400px; margin: 0 auto; }
-    .header { margin-bottom: 24px; }
-    .header-row { display: flex; align-items: center; gap: 12px; }
-    .pulse-dot { width: 12px; height: 12px; border-radius: 50%; background: #22d3ee; box-shadow: 0 0 18px rgba(34, 211, 238, .7); animation: pulse 2s infinite; }
-    @keyframes pulse { 50% { opacity: .45; transform: scale(.86); } }
-    h1 { font-size: 24px; letter-spacing: -.03em; }
-    .subtitle { margin: 8px 0 0 24px; color: #94a3b8; font-size: 13px; }
-    .diagram-container { overflow-x: auto; padding: 24px; border: 1px solid #1e293b; border-radius: 16px; background: rgba(15, 23, 42, .58); }
-    svg { display: block; width: 100%; min-width: 1060px; }
-    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 24px; }
-    .card { padding: 20px; border: 1px solid #1e293b; border-radius: 12px; background: rgba(15, 23, 42, .58); }
-    .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
-    .cyan { background: #22d3ee; } .emerald { background: #34d399; } .violet { background: #a78bfa; }
-    .card h3 { font-size: 14px; }
-    .card ul { list-style: none; color: #94a3b8; font-size: 12px; line-height: 1.75; }
-    .footer { margin-top: 20px; color: #475569; text-align: center; font-size: 12px; }
-    .toolbar { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-    .toolbar-actions { display: none; gap: 8px; }
-    .toolbar.expanded .toolbar-actions { display: flex; }
-    .toolbar button { cursor: pointer; border: 1px solid #334155; border-radius: 6px; padding: 6px 12px; color: #94a3b8; background: rgba(30, 41, 59, .85); font-family: inherit; font-size: 12px; }
-    .toolbar button:hover { color: #fff; border-color: #475569; }
-    .toolbar .toolbar-toggle { border: 0; padding: 4px 8px; font-size: 20px; background: transparent; }
-    @media (max-width: 900px) { body { padding: 16px; } .cards { grid-template-columns: 1fr; } }
-    @media print { body { padding: 16px; background: #020617; } .toolbar { display: none !important; } }
+    * {box-sizing:border-box;margin:0;padding:0}
+    :root{color-scheme:dark}
+    body{padding:clamp(12px,3.25vw,48px);background:#020617;color:#f1f5f9;font-family:"JetBrains Mono","PingFang SC","Microsoft YaHei",monospace;line-height:1.6}
+    .container{max-width:1190px;margin:auto}
+    .eyebrow{color:#67e8f9;font-size:12px;letter-spacing:.08em;line-height:2}
+    .header-row{display:flex;align-items:center;gap:12px;position:relative;margin:5px 0 8px}
+    .pulse-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#22d3ee;box-shadow:0 0 16px #22d3ee99;animation:pulse 2.4s infinite}
+    @keyframes pulse{50%{opacity:.55;transform:scale(.85)}}
+    @media(prefers-reduced-motion:reduce){.pulse-dot{animation:none}}
+    h1{font-size:clamp(21px,2.7vw,32px);line-height:1.35;font-weight:650;letter-spacing:-.02em;text-wrap:balance}
+    .subtitle{color:#b4c4d9;font-size:14px;max-width:850px}
+    .diagram-container{border:1px solid #243349;border-radius:18px;background:#081125;margin-top:22px;padding:clamp(8px,1.5vw,20px)}
+    .lanes,.cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.2vw,18px)}
+    .lane{background:#060f20;border-radius:12px;overflow:hidden;border:1px solid #18273d}
+    h2{font-size:16px;line-height:1.5;font-weight:600;padding:15px 16px 12px;display:flex;align-items:baseline;gap:12px}
+    h2 span{font-size:13px;color:#67e8f9}
+    svg{display:block;width:100%;height:auto}
+    .legend{margin:22px auto 2px;display:flex;justify-content:center;gap:8px 22px;flex-wrap:wrap}
+    .legend span{font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:7px}
+    .dot{display:inline-block;width:9px;height:9px;border-radius:3px;flex:none}
+    .cards{margin-top:18px}
+    .card{padding:20px;border-radius:12px;background:#0b1528;border:1px solid #1e2b41;display:flex;flex-direction:column;gap:10px}
+    h3{display:flex;align-items:center;gap:10px;font-size:15px}
+    .card p{color:#b9c9df;font-size:13.5px;line-height:1.85}
+    .card code,.footer{font-family:inherit;color:#94a9c6;font-size:11.5px;overflow-wrap:anywhere}
+    .card code{display:block;padding-top:9px;margin-top:auto;border-top:1px solid #22314a}
+    .footer{text-align:center;margin:20px auto 0}
+    .toolbar,.toolbar-actions{display:flex;align-items:center;gap:7px}
+    .toolbar{margin-left:auto;flex:none}
+    .toolbar-actions{display:none}
+    .toolbar.expanded .toolbar-actions{display:flex}
+    .toolbar button{font:inherit;font-size:12px;cursor:pointer;color:#cbd5e1;border:1px solid #334155;border-radius:7px;background:#112039;padding:8px 12px;white-space:nowrap}
+    .toolbar button:hover,.toolbar button:focus-visible{outline:1px solid #67e8f9;color:white}
+    .toolbar .toolbar-toggle{font-size:20px;line-height:24px;padding:6px 10px}
+    @media(max-width:925px){
+     .lanes,.cards{grid-template-columns:1fr}
+     .lane{display:grid;grid-template-columns:minmax(165px,1fr) minmax(290px,395px);align-items:start}
+     h2{font-size:19px;position:sticky;top:0}
+     .card{padding:16px}
+    }
+    @media(max-width:690px){
+     .container{max-width:470px}
+     .header-row:has(.expanded){padding-bottom:48px}
+     .toolbar-actions{position:absolute;right:0;bottom:0;max-width:100%;gap:5px}
+     .toolbar button{padding:6px 8px}
+     .lane{display:block}
+     h2{position:static;font-size:16px}
+     .legend{justify-content:flex-start;margin-inline:6px;gap:10px 16px}
+    }
+    @media print{body{padding:5mm;print-color-adjust:exact}.toolbar{display:none}.lanes,.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.lane{display:block}.card{padding:10px}.pulse-dot{animation:none}}
   </style>
 </head>
 <body>
-  <div class="container" id="report-container">
-    <div class="header">
+  <main class="container" id="report-container">
+    <header>
+      <p class="eyebrow">HEALTH &nbsp; / &nbsp; v0.6.0 &nbsp; / &nbsp; 2026-12-14</p>
       <div class="header-row">
-        <div class="pulse-dot"></div>
-        <h1>Health 微信小程序 · 前端架构</h1>
+        <i class="pulse-dot" aria-hidden="true"></i>
+        <h1>Health 小程序前端架构</h1>
         <div class="toolbar">
           <div class="toolbar-actions">
             <button onclick="copyAsImage(this)">📋 复制</button>
             <button onclick="downloadPNG(this)">🖼️ PNG</button>
             <button onclick="downloadPDF(this)">📄 PDF</button>
           </div>
-          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="导出选项" aria-label="导出选项">⋯</button>
+          <button class="toolbar-toggle" aria-expanded="false" onclick="this.setAttribute('aria-expanded',this.parentElement.classList.toggle('expanded'))" title="导出选项" aria-label="导出选项">⋯</button>
         </div>
       </div>
-      <p class="subtitle">基于 v0.3.12 代码梳理 · 页面层、应用运行时、请求缓存、媒体链路与后端服务边界</p>
-    </div>
-
+      <p class="subtitle">登录后，六个主包页面和三个研究页面共享请求与缓存。按列查看数据如何到达首屏。</p>
+    </header>
     <div class="diagram-container">
-      <svg viewBox="0 0 1200 790" role="img" aria-label="Health 微信小程序前端架构图">
-        <defs>
-          <marker id="arrow-cyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#22d3ee"/></marker>
-          <marker id="arrow-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#34d399"/></marker>
-          <marker id="arrow-violet" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#a78bfa"/></marker>
-          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#1e293b" stroke-width=".5"/></pattern>
-          <filter id="soft-glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        </defs>
-        <rect width="1200" height="790" fill="url(#grid)"/>
-
-        <!-- Connections render first so component surfaces mask them. -->
-        <path d="M92 348H126" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow-cyan)"/>
-        <path d="M250 180V226" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrow-cyan)"/>
-        <path d="M405 405H695V180H455" fill="none" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrow-cyan)"/>
-        <path d="M650 160H780" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-emerald)"/>
-        <path d="M940 195V226" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow-emerald)"/>
-        <path d="M940 390V575" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrow-violet)"/>
-        <path d="M780 310H715V615H650" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="6,5" marker-end="url(#arrow-emerald)"/>
-
-        <text x="108" y="338" fill="#94a3b8" font-size="8" text-anchor="middle">交互</text>
-        <text x="715" y="151" fill="#94a3b8" font-size="8" text-anchor="middle">HTTPS + Bearer</text>
-        <text x="728" y="604" fill="#34d399" font-size="8" text-anchor="middle">签名媒体 URL</text>
-
-        <!-- User / platform -->
-        <rect x="10" y="310" width="82" height="76" rx="8" fill="#0f172a"/>
-        <rect x="10" y="310" width="82" height="76" rx="8" fill="rgba(30,41,59,.58)" stroke="#94a3b8" stroke-width="1.5"/>
-        <text x="51" y="338" fill="#fff" font-size="11" font-weight="600" text-anchor="middle">用户</text>
-        <text x="51" y="355" fill="#94a3b8" font-size="8" text-anchor="middle">微信客户端</text>
-        <text x="51" y="370" fill="#94a3b8" font-size="8" text-anchor="middle">相机 · 相册</text>
-
-        <!-- Frontend boundary -->
-        <rect x="115" y="55" width="600" height="620" rx="14" fill="rgba(34,211,238,.025)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="8,4"/>
-        <text x="132" y="77" fill="#22d3ee" font-size="10" font-weight="600">微信小程序前端 · miniprogram/</text>
-
-        <rect x="145" y="100" width="210" height="80" rx="8" fill="#0f172a"/>
-        <rect x="145" y="100" width="210" height="80" rx="8" fill="rgba(8,51,68,.42)" stroke="#22d3ee" stroke-width="1.5"/>
-        <text x="250" y="124" fill="#fff" font-size="11" font-weight="600" text-anchor="middle">App Runtime</text>
-        <text x="250" y="143" fill="#94a3b8" font-size="8" text-anchor="middle">app.js · 登录恢复 · 页面通知</text>
-        <text x="250" y="158" fill="#94a3b8" font-size="8" text-anchor="middle">关键数据预加载 · globalData</text>
-
-        <rect x="405" y="100" width="245" height="80" rx="8" fill="#0f172a"/>
-        <rect x="405" y="100" width="245" height="80" rx="8" fill="rgba(8,51,68,.42)" stroke="#22d3ee" stroke-width="1.5"/>
-        <text x="527" y="124" fill="#fff" font-size="11" font-weight="600" text-anchor="middle">请求与配置层</text>
-        <text x="527" y="143" fill="#94a3b8" font-size="8" text-anchor="middle">utils/request.js · config.js · date.js</text>
-        <text x="527" y="158" fill="#22d3ee" font-size="8" text-anchor="middle">鉴权 · 缓存 · 去重 · 超时 · URL 保真</text>
-
-        <rect x="145" y="225" width="540" height="350" rx="10" fill="rgba(2,6,23,.66)" stroke="#334155" stroke-width="1"/>
-        <text x="165" y="248" fill="#cbd5e1" font-size="10" font-weight="600">页面与视图模型</text>
-
-        <g>
-          <rect x="170" y="270" width="145" height="90" rx="7" fill="#0f172a"/><rect x="170" y="270" width="145" height="90" rx="7" fill="rgba(8,51,68,.36)" stroke="#22d3ee" stroke-width="1.3"/>
-          <text x="242" y="295" fill="#fff" font-size="10" font-weight="600" text-anchor="middle">今日 Dashboard</text><text x="242" y="314" fill="#94a3b8" font-size="8" text-anchor="middle">准备度 · 睡眠 · 训练</text><text x="242" y="330" fill="#94a3b8" font-size="8" text-anchor="middle">饮食优先级 · 活动</text>
-          <rect x="342" y="270" width="145" height="90" rx="7" fill="#0f172a"/><rect x="342" y="270" width="145" height="90" rx="7" fill="rgba(8,51,68,.36)" stroke="#22d3ee" stroke-width="1.3"/>
-          <text x="414" y="295" fill="#fff" font-size="10" font-weight="600" text-anchor="middle">趋势 Trends</text><text x="414" y="314" fill="#94a3b8" font-size="8" text-anchor="middle">饮食 · 运动 · 睡眠</text><text x="414" y="330" fill="#94a3b8" font-size="8" text-anchor="middle">活动 · 恢复</text>
-          <rect x="514" y="270" width="145" height="90" rx="7" fill="#0f172a"/><rect x="514" y="270" width="145" height="90" rx="7" fill="rgba(8,51,68,.36)" stroke="#22d3ee" stroke-width="1.3"/>
-          <text x="586" y="295" fill="#fff" font-size="10" font-weight="600" text-anchor="middle">饮食 Nutrition</text><text x="586" y="314" fill="#94a3b8" font-size="8" text-anchor="middle">拍照 · 压缩 · 上传</text><text x="586" y="330" fill="#94a3b8" font-size="8" text-anchor="middle">当日总结 · 历史列表</text>
-          <rect x="170" y="395" width="145" height="90" rx="7" fill="#0f172a"/><rect x="170" y="395" width="145" height="90" rx="7" fill="rgba(8,51,68,.36)" stroke="#22d3ee" stroke-width="1.3"/>
-          <text x="242" y="420" fill="#fff" font-size="10" font-weight="600" text-anchor="middle">餐食详情</text><text x="242" y="439" fill="#94a3b8" font-size="8" text-anchor="middle">核心营养 · 异步建议</text><text x="242" y="455" fill="#94a3b8" font-size="8" text-anchor="middle">海报预览 · 保存</text>
-          <rect x="342" y="395" width="145" height="90" rx="7" fill="#0f172a"/><rect x="342" y="395" width="145" height="90" rx="7" fill="rgba(8,51,68,.36)" stroke="#22d3ee" stroke-width="1.3"/>
-          <text x="414" y="420" fill="#fff" font-size="10" font-weight="600" text-anchor="middle">AI 健康助理</text><text x="414" y="439" fill="#94a3b8" font-size="8" text-anchor="middle">营养 · 恢复 · 活动</text><text x="414" y="455" fill="#94a3b8" font-size="8" text-anchor="middle">健康知识建议</text>
-          <rect x="514" y="395" width="145" height="90" rx="7" fill="#0f172a"/><rect x="514" y="395" width="145" height="90" rx="7" fill="rgba(8,51,68,.36)" stroke="#22d3ee" stroke-width="1.3"/>
-          <text x="586" y="420" fill="#fff" font-size="10" font-weight="600" text-anchor="middle">设置 Settings</text><text x="586" y="439" fill="#94a3b8" font-size="8" text-anchor="middle">用户资料 · 健康目标</text><text x="586" y="455" fill="#94a3b8" font-size="8" text-anchor="middle">设备授权 · 手动同步</text>
-        </g>
-
-        <rect x="145" y="595" width="235" height="52" rx="7" fill="#0f172a"/>
-        <rect x="145" y="595" width="235" height="52" rx="7" fill="rgba(76,29,149,.38)" stroke="#a78bfa" stroke-width="1.3"/>
-        <text x="262" y="617" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">本地状态与缓存</text>
-        <text x="262" y="634" fill="#94a3b8" font-size="8" text-anchor="middle">Storage · 内存缓存 · pending promise</text>
-
-        <rect x="415" y="595" width="235" height="52" rx="7" fill="#0f172a"/>
-        <rect x="415" y="595" width="235" height="52" rx="7" fill="rgba(120,53,15,.32)" stroke="#fbbf24" stroke-width="1.3"/>
-        <text x="532" y="617" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">微信原生媒体能力</text>
-        <text x="532" y="634" fill="#94a3b8" font-size="8" text-anchor="middle">uploadFile · downloadFile · 相册保存</text>
-
-        <!-- Backend boundary -->
-        <rect x="760" y="55" width="400" height="620" rx="14" fill="rgba(52,211,153,.025)" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4"/>
-        <text x="778" y="77" fill="#34d399" font-size="10" font-weight="600">Health API · your-domain.example.com</text>
-
-        <rect x="790" y="100" width="300" height="95" rx="8" fill="#0f172a"/>
-        <rect x="790" y="100" width="300" height="95" rx="8" fill="rgba(6,78,59,.42)" stroke="#34d399" stroke-width="1.5"/>
-        <text x="940" y="126" fill="#fff" font-size="11" font-weight="600" text-anchor="middle">FastAPI /api/v1</text>
-        <text x="940" y="146" fill="#94a3b8" font-size="8" text-anchor="middle">JWT 鉴权 · 业务路由 · 状态码与错误透传</text>
-        <text x="940" y="165" fill="#34d399" font-size="8" text-anchor="middle">dashboard · trends · nutrition · ai · user</text>
-
-        <g>
-          <rect x="790" y="230" width="135" height="70" rx="7" fill="#0f172a"/><rect x="790" y="230" width="135" height="70" rx="7" fill="rgba(136,19,55,.35)" stroke="#fb7185" stroke-width="1.3"/>
-          <text x="857" y="254" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">Auth &amp; User</text><text x="857" y="272" fill="#94a3b8" font-size="8" text-anchor="middle">微信登录 · Profile</text>
-          <rect x="955" y="230" width="135" height="70" rx="7" fill="#0f172a"/><rect x="955" y="230" width="135" height="70" rx="7" fill="rgba(6,78,59,.4)" stroke="#34d399" stroke-width="1.3"/>
-          <text x="1022" y="254" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">Dashboard / Trends</text><text x="1022" y="272" fill="#94a3b8" font-size="8" text-anchor="middle">聚合今日与时序数据</text>
-          <rect x="790" y="320" width="135" height="70" rx="7" fill="#0f172a"/><rect x="790" y="320" width="135" height="70" rx="7" fill="rgba(6,78,59,.4)" stroke="#34d399" stroke-width="1.3"/>
-          <text x="857" y="344" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">Training &amp; Devices</text><text x="857" y="362" fill="#94a3b8" font-size="8" text-anchor="middle">Polar · Oura 同步</text>
-          <rect x="955" y="320" width="135" height="70" rx="7" fill="#0f172a"/><rect x="955" y="320" width="135" height="70" rx="7" fill="rgba(6,78,59,.4)" stroke="#34d399" stroke-width="1.3"/>
-          <text x="1022" y="344" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">Nutrition</text><text x="1022" y="362" fill="#94a3b8" font-size="8" text-anchor="middle">识图 · 营养 · 三餐建议</text>
-          <rect x="790" y="410" width="135" height="70" rx="7" fill="#0f172a"/><rect x="790" y="410" width="135" height="70" rx="7" fill="rgba(6,78,59,.4)" stroke="#34d399" stroke-width="1.3"/>
-          <text x="857" y="434" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">AI Recommendation</text><text x="857" y="452" fill="#94a3b8" font-size="8" text-anchor="middle">健康建议生成</text>
-          <rect x="955" y="410" width="135" height="70" rx="7" fill="#0f172a"/><rect x="955" y="410" width="135" height="70" rx="7" fill="rgba(120,53,15,.32)" stroke="#fbbf24" stroke-width="1.3"/>
-          <text x="1022" y="434" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">Poster / Media</text><text x="1022" y="452" fill="#94a3b8" font-size="8" text-anchor="middle">V9 海报 · 签名 URL</text>
-        </g>
-
-        <rect x="790" y="575" width="135" height="72" rx="7" fill="#0f172a"/>
-        <rect x="790" y="575" width="135" height="72" rx="7" fill="rgba(76,29,149,.38)" stroke="#a78bfa" stroke-width="1.3"/>
-        <text x="857" y="601" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">业务数据</text>
-        <text x="857" y="620" fill="#94a3b8" font-size="8" text-anchor="middle">用户 · 餐食 · 健康指标</text>
-
-        <rect x="955" y="575" width="135" height="72" rx="7" fill="#0f172a"/>
-        <rect x="955" y="575" width="135" height="72" rx="7" fill="rgba(120,53,15,.32)" stroke="#fbbf24" stroke-width="1.3"/>
-        <text x="1022" y="601" fill="#fff" font-size="9" font-weight="600" text-anchor="middle">外部能力</text>
-        <text x="1022" y="620" fill="#94a3b8" font-size="8" text-anchor="middle">AI · 对象存储 · 设备 API</text>
-
-        <!-- Legend below all boundaries -->
-        <text x="125" y="722" fill="#fff" font-size="10" font-weight="600">图例</text>
-        <rect x="175" y="712" width="18" height="12" rx="2" fill="rgba(8,51,68,.42)" stroke="#22d3ee"/><text x="201" y="722" fill="#94a3b8" font-size="8">小程序前端</text>
-        <rect x="290" y="712" width="18" height="12" rx="2" fill="rgba(6,78,59,.42)" stroke="#34d399"/><text x="316" y="722" fill="#94a3b8" font-size="8">后端服务</text>
-        <rect x="395" y="712" width="18" height="12" rx="2" fill="rgba(76,29,149,.38)" stroke="#a78bfa"/><text x="421" y="722" fill="#94a3b8" font-size="8">数据 / 状态</text>
-        <rect x="510" y="712" width="18" height="12" rx="2" fill="rgba(120,53,15,.32)" stroke="#fbbf24"/><text x="536" y="722" fill="#94a3b8" font-size="8">媒体 / 外部平台</text>
-        <rect x="660" y="712" width="18" height="12" rx="2" fill="rgba(136,19,55,.35)" stroke="#fb7185"/><text x="686" y="722" fill="#94a3b8" font-size="8">鉴权</text>
-        <text x="125" y="755" fill="#475569" font-size="8">实线：同步请求或数据流　　虚线：签名媒体地址 / 间接资源访问　　边界内后端结构依据当前 API 契约归类</text>
-      </svg>
+      <div class="lanes">
+<section class="lane"><h2><span>01</span>登录与选路</h2>
+<svg viewBox="0 0 300 484" role="img" aria-label="登录与选路流程" aria-describedby="summary1" xmlns="http://www.w3.org/2000/svg">
+<desc id="summary1">启动登录与网络探测，wx.login 与 GET /ready 并行，登录最多为探测等待 1.6 秒。校验会话，POST /api/v1/auth/miniprogram-login，同一微信 code 只发送一次。业务请求与文件传输，GET 可以尝试专用入口，直连验证通过后再切换写入和媒体。共享读取结果，同一请求复用进行中的读取，写入后使相关缓存失效</desc>
+<defs><marker id="arrow1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#7d9cbb"/></marker>
+<pattern id="grid1" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#273852" stroke-width=".6"/></pattern></defs>
+<rect width="300" height="484" fill="url(#grid1)"/>
+<path d="M110 90V134" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow1)"/>
+<text class="connector" x="120" y="117" font-size="10.7" fill="#afc1da">解析登录结果</text>
+<path d="M110 218V262" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow1)"/>
+<text class="connector" x="120" y="245" font-size="10.7" fill="#afc1da">选择可用入口</text>
+<path d="M110 346V390" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow1)"/>
+<text class="connector" x="120" y="373" font-size="10.7" fill="#afc1da">校验会话与日期</text>
+<g class="node" transform="translate(12 8)">
+<rect width="276" height="82" rx="6" fill="#050e1f"/>
+<rect width="276" height="82" rx="6" fill="#083344" fill-opacity=".4" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#22d3ee" font-weight="700">启动登录与网络探测</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">wx.login 与 GET /ready 并行</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">登录最多为探测等待 1.6 秒</text>
+</g>
+<g class="node" transform="translate(12 136)">
+<rect width="276" height="82" rx="6" fill="#050e1f"/>
+<rect width="276" height="82" rx="6" fill="#881337" fill-opacity=".4" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="13" y="23" font-size="14" fill="#fb7185" font-weight="700">校验会话</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">POST /api/v1/auth/miniprogram-login</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">同一微信 code 只发送一次</text>
+</g>
+<g class="node" transform="translate(12 264)">
+<rect width="276" height="82" rx="6" fill="#050e1f"/>
+<rect width="276" height="82" rx="6" fill="#064e3b" fill-opacity=".4" stroke="#34d399" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#34d399" font-weight="700">业务请求与文件传输</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">GET 可以尝试专用入口</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">直连验证通过后再切换写入和媒体</text>
+</g>
+<g class="node" transform="translate(12 392)">
+<rect width="276" height="82" rx="6" fill="#050e1f"/>
+<rect width="276" height="82" rx="6" fill="#4c1d95" fill-opacity=".4" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#a78bfa" font-weight="700">共享读取结果</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">同一请求复用进行中的读取</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">写入后使相关缓存失效</text>
+</g>
+</svg></section>
+<section class="lane"><h2><span>02</span>主包 · 六个页面</h2>
+<svg viewBox="0 0 300 484" role="img" aria-label="主包 · 六个页面流程" aria-describedby="summary2" xmlns="http://www.w3.org/2000/svg">
+<desc id="summary2">页面进入前台，已登录时准备当日数据，离开页面暂停绘图和进度查询。今日 · 趋势 · AI 建议，今日与趋势请求 mobile=true，AI 可复用今日已有的带日期建议。饮食分析 · 饮食详情，预取最近记录、汇总与前三张预览，点开卡片时并行读取详情。设置，先展示资料与健康目标，设备卡接近可见区时再查连接</desc>
+<defs><marker id="arrow2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#7d9cbb"/></marker>
+<pattern id="grid2" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#273852" stroke-width=".6"/></pattern></defs>
+<rect width="300" height="484" fill="url(#grid2)"/>
+<path d="M29 49 H13 V433" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round"/>
+<path d="M13 177H27" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow2)"/>
+<circle cx="13" cy="177" r="2.6" fill="#7d9cbb"/>
+<path d="M13 305H27" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow2)"/>
+<circle cx="13" cy="305" r="2.6" fill="#7d9cbb"/>
+<path d="M13 433H27" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow2)"/>
+<circle cx="13" cy="433" r="2.6" fill="#7d9cbb"/>
+<g class="node" transform="translate(29 8)">
+<rect width="259" height="82" rx="6" fill="#050e1f"/>
+<rect width="259" height="82" rx="6" fill="#083344" fill-opacity=".4" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#22d3ee" font-weight="700">页面进入前台</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">已登录时准备当日数据</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">离开页面暂停绘图和进度查询</text>
+</g>
+<g class="node" transform="translate(29 136)">
+<rect width="259" height="82" rx="6" fill="#050e1f"/>
+<rect width="259" height="82" rx="6" fill="#064e3b" fill-opacity=".4" stroke="#34d399" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#34d399" font-weight="700">今日 · 趋势 · AI 建议</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">今日与趋势请求 mobile=true</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">AI 可复用今日已有的带日期建议</text>
+</g>
+<g class="node" transform="translate(29 264)">
+<rect width="259" height="82" rx="6" fill="#050e1f"/>
+<rect width="259" height="82" rx="6" fill="#083344" fill-opacity=".4" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#22d3ee" font-weight="700">饮食分析 · 饮食详情</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">预取最近记录、汇总与前三张预览</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">点开卡片时并行读取详情</text>
+</g>
+<g class="node" transform="translate(29 392)">
+<rect width="259" height="82" rx="6" fill="#050e1f"/>
+<rect width="259" height="82" rx="6" fill="#083344" fill-opacity=".4" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#22d3ee" font-weight="700">设置</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">先展示资料与健康目标</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">设备卡接近可见区时再查连接</text>
+</g>
+</svg></section>
+<section class="lane"><h2><span>03</span>研究分包 · 三个页面</h2>
+<svg viewBox="0 0 300 484" role="img" aria-label="研究分包 · 三个页面流程" aria-describedby="summary3" xmlns="http://www.w3.org/2000/svg">
+<desc id="summary3">用户点击入口，设置可在 Wi-Fi 下预载分包，点开页面时发起对应的首屏读取。数据来源，已保存的连接信息与实时检查分开，用户操作后才请求授权或同步。数据质量，最近七天状态与目录并行读取，展开时显示指标定义与覆盖明细。健康记录，默认最近三十天，每次五十条，追加新行，修正时保留版本链</desc>
+<defs><marker id="arrow3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#7d9cbb"/></marker>
+<pattern id="grid3" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#273852" stroke-width=".6"/></pattern></defs>
+<rect width="300" height="484" fill="url(#grid3)"/>
+<path d="M29 49 H13 V433" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round"/>
+<path d="M13 177H27" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow3)"/>
+<circle cx="13" cy="177" r="2.6" fill="#7d9cbb"/>
+<path d="M13 305H27" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow3)"/>
+<circle cx="13" cy="305" r="2.6" fill="#7d9cbb"/>
+<path d="M13 433H27" fill="none" stroke="#7d9cbb" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow3)"/>
+<circle cx="13" cy="433" r="2.6" fill="#7d9cbb"/>
+<g class="node" transform="translate(29 8)">
+<rect width="259" height="82" rx="6" fill="#050e1f"/>
+<rect width="259" height="82" rx="6" fill="#b45309" fill-opacity=".4" stroke="#fb923c" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#fb923c" font-weight="700">用户点击入口</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">设置可在 Wi-Fi 下预载分包</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">点开页面时发起对应的首屏读取</text>
+</g>
+<g class="node" transform="translate(29 136)">
+<rect width="259" height="82" rx="6" fill="#050e1f"/>
+<rect width="259" height="82" rx="6" fill="#064e3b" fill-opacity=".4" stroke="#34d399" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#34d399" font-weight="700">数据来源</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">已保存的连接信息与实时检查分开</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">用户操作后才请求授权或同步</text>
+</g>
+<g class="node" transform="translate(29 264)">
+<rect width="259" height="82" rx="6" fill="#050e1f"/>
+<rect width="259" height="82" rx="6" fill="#064e3b" fill-opacity=".4" stroke="#34d399" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#34d399" font-weight="700">数据质量</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">最近七天状态与目录并行读取</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">展开时显示指标定义与覆盖明细</text>
+</g>
+<g class="node" transform="translate(29 392)">
+<rect width="259" height="82" rx="6" fill="#050e1f"/>
+<rect width="259" height="82" rx="6" fill="#4c1d95" fill-opacity=".4" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="13" y="23" font-size="14" fill="#a78bfa" font-weight="700">健康记录</text>
+<text x="13" y="46" font-size="11.6" fill="#eef4ff">默认最近三十天，每次五十条</text>
+<text x="13" y="65" font-size="11.6" fill="#bdcfe6">追加新行，修正时保留版本链</text>
+</g>
+</svg></section>
+      </div>
+      <div class="legend" aria-label="图例"><span><i aria-hidden="true" class="dot" style="background:#22d3ee"></i>页面交互</span><span><i aria-hidden="true" class="dot" style="background:#34d399"></i>服务请求</span><span><i aria-hidden="true" class="dot" style="background:#a78bfa"></i>数据与缓存</span><span><i aria-hidden="true" class="dot" style="background:#fb923c"></i>异步状态</span><span><i aria-hidden="true" class="dot" style="background:#fb7185"></i>校验</span></div>
     </div>
-
     <div class="cards">
-      <div class="card"><div class="card-header"><div class="card-dot cyan"></div><h3>前端职责</h3></div><ul><li>• 六个页面围绕统一请求层获取业务数据</li><li>• App Runtime 负责登录恢复、通知刷新和预加载</li><li>• 页面把后端响应归一化为稳定视图模型</li><li>• 微信原生能力处理图片上传、下载与相册保存</li></ul></div>
-      <div class="card"><div class="card-header"><div class="card-dot emerald"></div><h3>数据与性能</h3></div><ul><li>• GET 请求按接口 TTL 缓存并复用在途 Promise</li><li>• 状态轮询绕过缓存，完成后强制刷新详情</li><li>• Token、本地刷新标记与坏图熔断保存在客户端</li><li>• 签名 URL 保留原始 query，避免破坏鉴权参数</li></ul></div>
-      <div class="card"><div class="card-header"><div class="card-dot violet"></div><h3>关键边界</h3></div><ul><li>• 小程序只负责展示与交互，不参与海报内部排版</li><li>• 核心识图与异步未来三餐建议是两个独立状态</li><li>• 业务数据库、AI、设备 API 与对象存储位于后端侧</li><li>• 后端部署不属于本小程序仓库的发布范围</li></ul></div>
+<article class="card"><h3><i aria-hidden="true" class="dot" style="background:#22d3ee"></i>两条入口怎样切换</h3><p>专用入口响应头 X-Health-Route 为 direct 时，当前网络通过验证。符合条件的只读请求可在剩余时间内回退。网络改变后重新判定。</p><code>utils/api-route.js · utils/auth.js</code></article>
+<article class="card"><h3><i aria-hidden="true" class="dot" style="background:#a78bfa"></i>什么时候重新读取</h3><p>请求缓存上限目标为 48 项，优先淘汰已完成项。研究页面首屏可复用 30 秒，导航交接窗口为 5 秒。手动刷新跳过已完成的旧结果。</p><code>utils/request.js · utils/research.js</code></article>
+<article class="card"><h3><i aria-hidden="true" class="dot" style="background:#34d399"></i>怎样判断数据是否新鲜</h3><p>今日建议最多复用 60 秒。明确标记为旧日期的建议最多复用 30 秒，保留来源日期。趋势按实际记录显示，空值与零值分开。</p><code>pages/ai · pages/trends · app.json</code></article>
     </div>
-    <p class="footer">Health Mini Program v0.3.12 · 更新于 2026-08-23 · Source: app.js / app.json / utils/request.js / pages/*</p>
-  </div>
+    <footer class="footer">Health Mini Program · app.json / utils / pages / packageResearch</footer>
+  </main>
 
   <script>
     async function capture() {

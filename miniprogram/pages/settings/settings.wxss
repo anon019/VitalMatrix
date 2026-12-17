@@ -1,22 +1,12 @@
 /* pages/settings/settings.wxss */
 
 /* 页面头部 */
-.page-header {
-  padding: 40rpx 20rpx 20rpx;
-}
-
 .page-title {
   display: block;
-  font-size: 48rpx;
-  font-weight: 700;
-  color: #2E7D32;
-  margin-bottom: 8rpx;
 }
 
 .page-subtitle {
   display: block;
-  font-size: 28rpx;
-  color: #666666;
 }
 
 /* ========== 用户资料 ========== */
@@ -24,10 +14,10 @@
 .profile-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20rpx; margin-bottom: 24rpx; }
 .profile-title { display: block; margin-bottom: 6rpx; }
 .profile-caption { display: block; color: #777; font-size: 23rpx; }
-.profile-edit { margin: 0; padding: 8rpx 20rpx; color: #2E7D32; background: #E8F5E9; border-radius: 999rpx; font-size: 23rpx; line-height: 1.5; }
+.profile-edit { margin: 0; background: #E8F5E9; font-size: 23rpx; line-height: 1.5; }
 .profile-edit::after { border: 0; }
-.profile-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12rpx; }
-.profile-value { padding: 20rpx 12rpx; display: flex; flex-direction: column; align-items: center; gap: 8rpx; background: #F6F8F6; border-radius: 12rpx; font-size: 27rpx; font-weight: 600; }
+.profile-summary { display: grid; grid-template-columns: repeat(3, 1fr); }
+.profile-value { display: flex; flex-direction: column; align-items: center; gap: 8rpx; font-size: 27rpx; font-weight: 600; }
 .profile-label { color: #777; font-size: 22rpx; font-weight: 400; }
 .profile-form { border-top: 1rpx solid #E5E9E6; }
 .form-row { min-height: 86rpx; display: flex; align-items: center; justify-content: space-between; gap: 20rpx; border-bottom: 1rpx solid #E5E9E6; font-size: 27rpx; }
@@ -42,122 +32,6 @@
 .profile-cancel { color: #555; background: #F1F3F1; }
 .profile-save { color: #FFF; background: #2E7D32; }
 
-/* ========== 降脂目标卡片 ========== */
-.goal-card {
-  background: linear-gradient(135deg, #E8F5E9 0%, #FFFFFF 50%, #FFF8E1 100%);
-}
-
-.card-header {
-  margin-bottom: 20rpx;
-}
-
-.goal-highlight {
-  background-color: #FFFFFF;
-  border-radius: 16rpx;
-  padding: 32rpx;
-  text-align: center;
-  box-shadow: 0 4rpx 12rpx rgba(46, 125, 50, 0.1);
-  margin-bottom: 24rpx;
-}
-
-.goal-main {
-  display: block;
-  font-size: 48rpx;
-  font-weight: 700;
-  color: #2E7D32;
-  margin-bottom: 16rpx;
-}
-
-.goal-method {
-  display: block;
-  font-size: 28rpx;
-  color: #666666;
-  line-height: 1.6;
-}
-
-.training-plan-section {
-  margin-bottom: 24rpx;
-}
-
-.section-subtitle {
-  display: block;
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #333333;
-  margin-bottom: 16rpx;
-}
-
-.plan-box {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-}
-
-.plan-item {
-  display: flex;
-  align-items: flex-start;
-  background-color: #FFFFFF;
-  border-radius: 12rpx;
-  padding: 24rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
-}
-
-.plan-icon {
-  font-size: 48rpx;
-  margin-right: 20rpx;
-  flex-shrink: 0;
-}
-
-.plan-content {
-  flex: 1;
-}
-
-.plan-label {
-  display: block;
-  font-size: 26rpx;
-  color: #666666;
-  margin-bottom: 8rpx;
-}
-
-.plan-value {
-  display: block;
-  font-size: 56rpx;
-  font-weight: 700;
-  color: #2E7D32;
-  margin-bottom: 8rpx;
-}
-
-.plan-unit {
-  font-size: 32rpx;
-  color: #999999;
-  font-weight: 400;
-}
-
-.plan-desc {
-  display: block;
-  line-height: 1.5;
-}
-
-.goal-tips {
-  display: flex;
-  align-items: flex-start;
-  padding: 16rpx;
-  background-color: #E3F2FD;
-  border-radius: 8rpx;
-  gap: 12rpx;
-}
-
-.tip-icon {
-  font-size: 32rpx;
-  flex-shrink: 0;
-}
-
-.tip-text {
-  flex: 1;
-  line-height: 1.6;
-  color: #333333;
-}
-
 /* ========== 个人数据网格 ========== */
 .personal-grid {
   display: grid;
@@ -168,16 +42,9 @@
 
 .personal-item {
   background-color: #F5F5F5;
-  border-radius: 12rpx;
-  padding: 24rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-
-.personal-icon {
-  font-size: 40rpx;
-  margin-bottom: 12rpx;
 }
 
 .personal-label {
@@ -187,9 +54,7 @@
 }
 
 .personal-value {
-  font-size: 48rpx;
   font-weight: 700;
-  color: #333333;
   margin-bottom: 4rpx;
 }
 
@@ -199,14 +64,9 @@
 }
 
 /* ========== 心率区间卡片 ========== */
-.zone-boundaries-card {
-  background: linear-gradient(135deg, #E3F2FD 0%, #FFFFFF 100%);
-}
-
 .zone-boundaries-list {
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
   margin-bottom: 20rpx;
 }
 
@@ -214,11 +74,6 @@
   border-radius: 12rpx;
   padding: 20rpx;
   box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
-}
-
-.zone-boundary-item.zone-highlight {
-  border: 2rpx solid #2E7D32;
-  box-shadow: 0 4rpx 12rpx rgba(46, 125, 50, 0.2);
 }
 
 .zone1-bg {
@@ -260,9 +115,7 @@
 
 .zone-boundary-range {
   display: block;
-  font-size: 36rpx;
   font-weight: 700;
-  color: #2E7D32;
   margin-bottom: 8rpx;
 }
 
@@ -275,7 +128,6 @@
 .zone-calc-note {
   padding: 16rpx;
   background-color: #FFF8E1;
-  border-radius: 8rpx;
 }
 
 /* 信息项 */
@@ -307,11 +159,6 @@
   padding: 24rpx 0;
 }
 
-.status-icon {
-  font-size: 48rpx;
-  margin-right: 20rpx;
-}
-
 .status-text {
   display: flex;
   flex-direction: column;
@@ -330,19 +177,6 @@
   color: #999999;
 }
 
-/* 设置提示 */
-.setting-tip {
-  padding: 20rpx;
-  background-color: #FFF3E0;
-  border-radius: 8rpx;
-  margin-bottom: 20rpx;
-}
-
-.setting-tip text {
-  color: #F57C00;
-  line-height: 1.6;
-}
-
 /* 0.3.2：设置页改为清晰的资料与设备控制台 */
 .container {
   min-height: 100vh;
@@ -351,20 +185,11 @@
 }
 
 .page-header {
-  margin: 0 -24rpx 18rpx;
-  padding: 40rpx 32rpx 34rpx;
   background: #153C32;
 }
 
 .page-title {
   margin-bottom: 6rpx;
-  color: #FFFFFF;
-  font-size: 42rpx;
-}
-
-.page-subtitle {
-  color: rgba(255, 255, 255, 0.68);
-  font-size: 24rpx;
 }
 
 .loading {
@@ -374,7 +199,6 @@
 .settings-skeleton {
   border-radius: 18rpx;
   background: #DFE8E4;
-  animation: settingsSkeleton 1.2s ease-in-out infinite alternate;
 }
 
 .skeleton-heading {
@@ -392,234 +216,8 @@
   height: 170rpx;
 }
 
-@keyframes settingsSkeleton {
-  from { opacity: 0.5; }
-  to { opacity: 0.9; }
-}
-
-.card {
-  margin-bottom: 18rpx;
-  padding: 28rpx;
-  border: 1rpx solid var(--vm-line, #DDE6E2);
-  border-radius: 26rpx;
-  background: var(--vm-surface, #FFFFFF);
-  box-shadow: 0 10rpx 30rpx rgba(21, 60, 50, 0.05);
-}
-
-.profile-card {
-  border-top: 1rpx solid var(--vm-line, #DDE6E2);
-}
-
-.card-title {
-  color: var(--vm-text, #1B2924);
-  font-size: 30rpx;
-  font-weight: 700;
-}
-
-.profile-caption {
-  color: var(--vm-text-muted, #84938D);
-}
-
-.profile-edit {
-  padding: 8rpx 18rpx;
-  border-radius: 12rpx;
-  background: var(--vm-brand-soft, #E2F0E8);
-  color: #27624F;
-}
-
-.profile-summary {
-  gap: 10rpx;
-}
-
-.profile-value {
-  padding: 18rpx 8rpx;
-  border: 1rpx solid #E7EEEA;
-  border-radius: 16rpx;
-  background: #F7F9F8;
-}
-
-.goal-card,
-.zone-boundaries-card {
-  background: #FFFFFF;
-}
-
-.goal-highlight {
-  margin-bottom: 22rpx;
-  padding: 0 0 22rpx;
-  border-bottom: 1rpx solid var(--vm-line, #DDE6E2);
-  border-radius: 0;
-  box-shadow: none;
-  text-align: left;
-}
-
-.goal-main {
-  margin-bottom: 8rpx;
-  color: #153C32;
-  font-size: 36rpx;
-}
-
-.goal-method {
-  color: var(--vm-text-secondary, #60716A);
-  font-size: 24rpx;
-}
-
-.plan-box {
-  gap: 10rpx;
-}
-
-.plan-item {
-  align-items: center;
-  padding: 20rpx;
-  border: 1rpx solid #E7EEEA;
-  border-radius: 16rpx;
-  background: #F7F9F8;
-  box-shadow: none;
-}
-
-.plan-icon,
-.personal-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #27624F;
-  font-size: 18rpx;
-  font-weight: 800;
-  letter-spacing: 1rpx;
-}
-
-.plan-icon {
-  width: 62rpx;
-  height: 48rpx;
-  margin-right: 18rpx;
-  border-radius: 12rpx;
-  background: #E2ECE7;
-}
-
-.plan-value {
-  display: inline;
-  margin-right: 10rpx;
-  color: #153C32;
-  font-size: 38rpx;
-}
-
-.goal-tips,
-.zone-calc-note {
-  border-radius: 14rpx;
-  background: #F0F5F2;
-}
-
-.tip-icon {
-  color: #27624F;
-  font-size: 18rpx;
-  font-weight: 800;
-}
-
-.personal-item {
-  padding: 22rpx;
-  border: 1rpx solid #E7EEEA;
-  border-radius: 16rpx;
-  background: #F7F9F8;
-}
-
-.personal-icon {
-  height: 28rpx;
-  margin-bottom: 8rpx;
-}
-
-.personal-value {
-  color: #153C32;
-  font-size: 42rpx;
-}
-
-.status-icon {
-  min-width: 58rpx;
-  margin-right: 18rpx;
-  padding: 7rpx 8rpx;
-  border-radius: 10rpx;
-  font-size: 18rpx;
-  font-weight: 800;
-  text-align: center;
-}
-
-.status-ok {
-  background: #E2F0E8;
-  color: #27624F;
-}
-
-.status-off {
-  background: #F1F3F2;
-  color: #7B8983;
-}
-
-.zone-boundaries-list {
-  gap: 0;
-  margin-top: 16rpx;
-}
-
-.zone-boundary-item,
-.zone1-bg,
-.zone2-bg,
-.zone3-bg,
-.zone4-bg,
-.zone5-bg {
-  padding: 20rpx 0;
-  border-bottom: 1rpx solid var(--vm-line, #DDE6E2);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.zone-boundary-item.zone-highlight {
-  margin: 4rpx -12rpx;
-  padding: 20rpx 12rpx;
-  border: 1rpx solid #BFD5CA;
-  border-radius: 16rpx;
-  background: #F0F6F3;
-  box-shadow: none;
-}
-
-.zone-boundary-name {
-  color: var(--vm-text, #1B2924);
-}
-
-.zone-boundary-range {
-  color: #27624F;
-  font-size: 32rpx;
-}
-
-.btn-primary,
-.btn-secondary,
-.profile-cancel,
-.profile-save {
-  transition: transform 160ms ease, opacity 160ms ease;
-}
-
-.btn-primary:active,
-.btn-secondary:active,
-.profile-cancel:active,
-.profile-save:active {
-  transform: scale(0.98);
-  opacity: 0.86;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .settings-skeleton {
-    animation: none;
-  }
-}
-
 /* 0.3.6：设置页操作语义、可点击性和技术信息收敛 */
-.page-header {
-  padding: 34rpx 8rpx 22rpx;
-}
-
-.page-title {
-  color: #193229;
-  font-size: 42rpx;
-}
-
 .page-subtitle {
-  color: #7B8C84;
   font-size: 24rpx;
 }
 
@@ -687,6 +285,9 @@
   font-weight: 650;
 }
 
+.service-status.is-muted { color: #64746D; }
+.service-status.is-muted::before { background: #94A49C; }
+
 .service-status::before {
   content: '';
   width: 11rpx;
@@ -750,96 +351,92 @@
   box-shadow: 0 11rpx 30rpx rgba(20, 61, 48, 0.06);
 }
 
-.goal-card {
-  border-color: #CADFD4;
-  background: linear-gradient(155deg, #FFFFFF 0%, #F8FBF9 100%);
+/* 健康目标与训练方案 */
+.card button.profile-edit {
+  flex: none;
+  margin: 0 0 0 auto;
+  width: auto;
+  min-width: 104rpx;
+  padding: 12rpx 22rpx;
+  font-size: 24rpx;
 }
 
-.goal-card-header {
+.goal-section + .goal-section {
+  margin-top: 28rpx;
+  padding-top: 26rpx;
+  border-top: 1rpx solid #DDE8E2;
+}
+
+.goal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+
+.goal-heading .card-title {
+  margin-bottom: 0;
+}
+
+.goal-line {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 20rpx;
-  margin-bottom: 22rpx;
+  color: #30443C;
+  font-size: 27rpx;
+  line-height: 1.7;
 }
 
-.goal-sync-note {
-  display: block;
-  margin-top: 7rpx;
-  color: #648074;
-  font-size: 20rpx;
-  line-height: 1.45;
+.goal-line + .goal-line {
+  margin-top: 12rpx;
 }
 
-.goal-highlight {
-  position: relative;
-  margin: 0 0 24rpx;
-  padding: 24rpx 24rpx 24rpx 28rpx;
-  overflow: hidden;
-  border: 1rpx solid #D3E4DB;
-  border-radius: 18rpx;
-  background: #F1F7F4;
+.goal-bullet {
+  flex: none;
+  width: 9rpx;
+  height: 9rpx;
+  margin: 18rpx 16rpx 0 0;
+  border-radius: 50%;
+  background: #49896D;
 }
 
-.goal-highlight::before {
-  content: '';
-  position: absolute;
-  top: 22rpx;
-  bottom: 22rpx;
-  left: 0;
-  width: 5rpx;
-  border-radius: 0 5rpx 5rpx 0;
-  background: #4C8D70;
+.goal-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
 }
 
-.goal-main {
+.goal-emphasis,
+.goal-subheading,
+.goal-field-label {
   color: #174735;
-  font-size: 34rpx;
-  line-height: 1.4;
+  font-weight: 600;
 }
 
-.goal-method {
-  color: #5B7168;
-  line-height: 1.6;
-}
-
-.goal-form {
-  margin-bottom: 24rpx;
-  padding: 22rpx;
-  border: 1rpx solid #D7E4DE;
-  border-radius: 18rpx;
-  background: #F7FAF8;
+.goal-empty {
+  font-size: 26rpx;
+  color: #63796F;
 }
 
 .goal-field-label {
   display: block;
-  margin: 4rpx 0 10rpx;
-  color: #345A4B;
-  font-size: 22rpx;
-  font-weight: 700;
+  font-size: 28rpx;
+  margin-bottom: 12rpx;
 }
 
 .goal-textarea {
   box-sizing: border-box;
   width: 100%;
-  height: 112rpx;
-  min-height: 112rpx;
-  margin-bottom: 18rpx;
-  padding: 18rpx;
-  border: 1rpx solid #D5E1DB;
+  height: 300rpx;
+  margin-bottom: 24rpx;
+  padding: 18rpx 20rpx;
+  border: 1rpx solid #CCDCD3;
   border-radius: 14rpx;
-  background: #FFFFFF;
+  background: #F7FAF8;
   color: #243D33;
-  font-size: 25rpx;
+  font-size: 27rpx;
   line-height: 1.6;
-}
-
-.goal-actions {
-  margin-top: 6rpx;
-}
-
-.plan-item {
-  transition: transform 150ms ease, border-color 150ms ease;
 }
 
 .btn-secondary,
@@ -850,8 +447,15 @@
   border-radius: 14rpx;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .plan-item {
-    transition: none;
-  }
+.version-badge {
+  position: absolute;
+  right: 32rpx;
+  top: 46rpx;
+  z-index: 1;
+  padding: 8rpx 18rpx;
+  color: #E3F6E9;
+  background: rgba(255,255,255,.10);
+  border-radius: 30rpx;
+  font-size: 23rpx;
+  font-variant-numeric: tabular-nums;
 }
