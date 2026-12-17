@@ -1,0 +1,62 @@
+<view class="glossary-modal" bindtap="onClose">
+  <view class="glossary-content" catchtap="stopPropagation">
+    <view class="glossary-header">
+      <text class="glossary-title">📊 数值解读</text>
+      <view class="glossary-close" bindtap="onClose">×</view>
+    </view>
+
+    <scroll-view class="glossary-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <view class="glossary-section">
+        <view class="glossary-section-title green-title">🏋️ 训练指标</view>
+        <view class="glossary-item">
+          <text class="glossary-term">Zone2 有氧区间</text>
+          <text class="glossary-desc">心率维持在最大心率60-70%的训练区间。这是脂肪供能比例最高的区间，能有效提升线粒体密度和有氧基础。</text>
+          <view class="glossary-reference"><text class="ref-label">建议目标：</text><text class="ref-value">每次45-60分钟，每周累计200-300分钟</text></view>
+        </view>
+        <view class="glossary-item">
+          <text class="glossary-term">Zone4-5 高强度区间</text>
+          <text class="glossary-desc">Zone4为乳酸阈值区（80-90%最大心率），Zone5为最大摄氧量区（90-100%）。能提升心肺能力上限，但恢复成本高。</text>
+          <view class="glossary-reference"><text class="ref-label">建议目标：</text><text class="ref-value">每次1-5分钟，每周不超过20-30分钟</text></view>
+        </view>
+        <view class="glossary-item">
+          <text class="glossary-term">TRIMP 训练负荷</text>
+          <text class="glossary-desc">Training Impulse，综合训练时长和心率强度计算的负荷指标。周TRIMP应保持渐进增长（每周增幅≤10%）。</text>
+          <view class="glossary-reference"><text class="ref-label">参考范围：</text><text class="ref-value">轻松50-100 | 中等100-200 | 高强度200+</text></view>
+        </view>
+        <view class="glossary-item">
+          <text class="glossary-term">脂肪燃烧量</text>
+          <text class="glossary-desc">基于运动生理学各心率区间脂肪供能比例估算的消耗克数，在Zone2区间效率最高。</text>
+          <view class="glossary-reference"><text class="ref-label">参考值：</text><text class="ref-value">Zone2训练1小时约燃烧30-50g脂肪</text></view>
+        </view>
+      </view>
+
+      <view class="glossary-section">
+        <view class="glossary-section-title blue-title">😴 睡眠指标</view>
+        <view class="glossary-item">
+          <text class="glossary-term">睡眠评分 & 深睡眠 & REM</text>
+          <text class="glossary-desc">85+最佳 | 70-84良好 | &lt;70需关注。深睡眠（建议≥60分钟）负责身体修复，REM（建议90-120分钟）负责情绪与记忆整合。</text>
+        </view>
+        <view class="glossary-item">
+          <text class="glossary-term">睡眠效率 & 入睡延迟 & 翻身次数</text>
+          <text class="glossary-desc">效率≥85%优秀，入睡延迟≤15分钟理想，翻身10次以下优秀。</text>
+        </view>
+        <view class="glossary-item">
+          <text class="glossary-term">睡眠最低心率时间点</text>
+          <text class="glossary-desc">理想情况下出现在睡眠前半段（进度≤50%），说明身体快速进入深度恢复；后半段出现表示前半夜恢复偏慢。</text>
+        </view>
+      </view>
+
+      <view class="glossary-section">
+        <view class="glossary-section-title yellow-title">🔋 恢复与活动指标</view>
+        <view class="glossary-item">
+          <text class="glossary-term">准备度评分 & HRV & 静息心率</text>
+          <text class="glossary-desc">准备度85+最佳，70-84良好，&lt;70建议轻度活动。HRV比个人基线低15%+或静息心率突升5-10bpm时需警惕疲劳或生病。</text>
+        </view>
+        <view class="glossary-item">
+          <text class="glossary-term">体温偏差 & 血氧 SpO2 & 压力恢复</text>
+          <text class="glossary-desc">体温偏差±0.3°C为正常，&gt;0.5°C需关注免疫反应。睡眠血氧正常95-100%。日常恢复时间宜高于压力时间，久坐建议≤6小时。</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</view>

@@ -1,158 +1,57 @@
-# Mini Program
+# Health Mini Program
 
-## Version
+- Current version: `0.6.6`
+- [Current release notes](docs/releases/2026-12-17-v0.6.6.md) · [Version index](docs/releases/README.md) · [Changelog](CHANGELOG.md)
 
-- Current version: `0.3.15`
-- Change history: `CHANGELOG.md`
-- Release notes: `docs/releases/2026-09-06-v0.3.15.md`
+This directory is the WeChat mini program. Open it at the level of [app.json](app.json). The backend runs separately.
 
-## Scope
+## Run locally
 
-This repository contains the WeChat mini program only.
+1. Open this directory in WeChat DevTools. Keep an existing local `project.config.json`. For a new workspace, copy [the template](project.config.json.example) to `project.config.json` and use the AppID for your own app.
+2. Configure the HTTPS origins in [utils/config.js](utils/config.js). Register both origins for `request`, `uploadFile` and `downloadFile` in WeChat. Keep domain checks on. The dedicated origin must support the same API and signed media as the original.
+3. Compile the app. Check the channel and version in Settings. Exercise history and navigation with existing records before testing a new photo.
+4. Keep local AppIDs, `project.private.config.json`, `.claude/`, credentials, IDE state and personal data out of shared files.
 
-- daily dashboard
-- trends view
-- AI recommendations
-- nutrition capture and analysis
-- settings and sync utilities
+## Find a page
 
-## Architecture Diagrams
+| Area | Entry points | Implementation notes |
+| --- | --- | --- |
+| Daily views | [Today](pages/index/index.js) · [Trends](pages/trends/trends.js) · [AI](pages/ai/ai.js) | Mobile summaries, chart windows and dated recommendations |
+| Meals | [Nutrition](pages/nutrition/nutrition.js) · [Meal detail](pages/nutrition-detail/nutrition-detail.js) · [Snack detail](pages/nutrition-detail/snack-detail.wxml) | Photo analysis and a compact view for recorded snacks |
+| Account | [Settings](pages/settings/settings.js) | Profile, goals, device checks and data controls |
+| Research subpackage | [Data Sources](packageResearch/data-sources/data-sources.js) · [Data Quality](packageResearch/data-quality/data-quality.js) · [Health Journal](packageResearch/health-journal/health-journal.js) | Connection state, daily coverage and versioned entries |
 
-- [Mini program frontend architecture](docs/diagrams/miniprogram-frontend-architecture.html)
-- [Nutrition analysis, asynchronous recommendations, and poster flow](docs/diagrams/nutrition-analysis-poster-flow.html)
+Open the diagrams in a browser. The [frontend architecture](docs/diagrams/miniprogram-frontend-architecture.html) covers the six main pages and three research pages. The [nutrition flow](docs/diagrams/nutrition-analysis-poster-flow.html) follows a photo from selection to the final result. See the [research contract](personal-health-dataset-miniprogram.md) for refresh, correction and compatibility rules.
 
-## Local Development
+## Verify a change
 
-1. Open the current directory in WeChat DevTools.
-2. Keep `project.config.json` for local-only development.
-3. Use `project.config.json.example` when you need a shareable config template.
-4. Never commit `project.private.config.json`, `.claude/`, or any personal IDE config.
+Run the offline regression suite from this directory with Node.js 20 or later.
 
-## Recent Updates In 0.3.15
+```sh
+node --test tests/*test.*
+```
 
-- deduplicate concurrent requests, prevent stale cache writes, and append only unique new meal rows
-- preserve existing content on failed refresh, with a visible retry action
-- reduce AI view payloads and repeated normalization
-- read meal scores, identified foods, and future menus from `ai_analysis`
-- bypass meal list/detail caches, prepend uploaded records, and migrate local business caches once
-- read image-analysis model metadata from `current_ai_model`; retain signed image URLs
+In a development or trial build, long-press **最近记录** for list and preview timings. For a newly uploaded meal, long-press its meal type on the detail page. Record preparation, transfer, acknowledgement, preview and final completion separately. Inspecting the timings does not start analysis.
 
-## Previous Updates In 0.3.13
+For comparisons, keep the account, network, version and cache state explicit. Time both a cold visit and a return visit. Count failed attempts and check all three thumbnails. Use a separate device run to validate phone performance.
 
-- replace the nutrition trend number strip with five truthful seven-day small-multiple bar charts
-- keep daily values visible above each bar, label weekdays and dates directly, and mark missing days as `--`
-- show recorded-day averages separately, align all seven days to a stable per-metric scale, and omit decorative full-height gray tracks
-- render all health-insight items directly with no truncation or expand/collapse interaction
-- keep list and detail view models compact so full AI payloads are not repeatedly serialized through `setData`
-- use `/api/v1/auth/miniprogram-login` for silent fixed-user WeChat authentication with no password, login page, or logout workflow
-- migrate legacy empty-user tokens and known business caches through auth storage v2 without clearing pending local image drafts
-- serialize concurrent login and 401 refresh work, replay each business request at most once, and show an explicit retry state instead of an endless skeleton
+## Recent Updates In 0.6.6
 
-## Previous Updates In 0.3.12
+- Selecting a meal photo navigates immediately into the detail page with a local hero preview, four-step live progress, `1280px` client compression and inline retry on upload errors, removing the blocking pre-upload overlay.
+- Meal status polling removes artificial startup delays, uses HTTP/2 with bounded `4000 ms` waits, renders vision food breakdowns early, patches recipe updates incrementally without resetting selected tabs and fixes detail theme contrast, food dots and sticky tabs.
+- Cold launch and tab switching add in-memory session caching, a `600 ms` login route probe ceiling, synchronous SWR first frames across Today/Trends/AI/Settings, `600 s` recommendation reuse and research subpackage preloading from Today.
+- The AI page adds a header regenerate action, three-stage thinking banner, collapsible data-completeness pill and quick follow-up chat, alongside Home radar sizing/animation fixes, batched Trends mounts and shared shimmer skeletons.
 
-- format nutrition upload `meal_time` as local `YYYY-MM-DD HH:mm`, matching the backend multipart contract
-- keep the selected meal time in the device timezone instead of converting it to UTC with `toISOString()`
-- centralize upload date-time formatting in the shared date utility and retain the existing single-upload guard
-- distinguish future breakfast, lunch, dinner, and snack recommendations with meal-specific symbols, muted tints, and active states, including English backend enum values
-- keep recorded calorie and macro intake visible for partial days, with semantic color fills and explicit reference-progress percentages
+## Previous Updates In 0.6.3
 
-## Previous Updates In 0.3.11
+- Recent meals and snack details use matching local illustrations for whey and creatine. Training notes show the workout and intake separately, with the original text available on demand.
+- All snack records, including older photo entries, open in the compact snack view. Time, portions, nutrition and notes come from the existing record. Photo recognition progress and retries stay on this view. Breakfast, lunch and dinner retain their full analysis.
 
-- keep the poster-generation entry disabled until the future-three-meal recommendation reaches `completed`
-- refresh the short-lived signed poster URL through the ordinary cached-poster endpoint whenever the preview is reopened or a displayed URL fails
-- remount the poster image when `content_digest` changes, retain the 3:4 natural-ratio `widthFix` presentation, and reserve a safe-area action footer
-- save the original `poster_url` without Canvas processing, keep verified metrics accessibility-only, and expose `layout_version` for online-version diagnosis
-- preserve backend messages for poster HTTP 422, 429, and 502 responses instead of rewriting every error as a quota failure
+## Previous Updates In 0.6.0
 
-## Previous Updates In 0.3.10
-
-- restore high-contrast deep-green headers on the AI and settings pages after a partial CSS override made dark text disappear against dark backgrounds
-- refine nutrition-rating labels into consistently aligned status capsules with semantic color, inset highlight, and no displaced external shadow
-- replace the settings goal placeholder with the server-backed `health_goal` and `training_plan`, including a real edit-and-save flow used by AI and nutrition analysis
-- normalize the settings tab icon's optical size to the other four navigation icons while preserving the existing icon style
-- reintroduce friendly nutrition, recovery, activity, and knowledge symbols inside the cleaner AI recommendation hierarchy
-
-## Previous Updates In 0.3.9
-
-- disable page-level `requiredComponents` lazy loading after confirming the current WeChat DevTools could mount static page frames without creating Page instances
-- restore real dashboard, trends, nutrition, AI, and settings data rendering after developer-tool login recovery
-- verify the dashboard and nutrition pages against live API responses in WeChat DevTools instead of relying only on static checks
-
-## Previous Updates In 0.3.8
-
-- bypass the shared GET cache entirely for recommendation-status polling and explicitly force the final meal-detail refresh
-- align the pending and failed recommendation states with the two-stage backend flow, including recommendation-only retry
-- preserve and render all future-meal timing, flavor, experience, portion, protein, ingredient, and cooking-step fields
-- present every recommended dish as an independent recipe card and keep flavor notes and menu rationale at the meal-card footer
-- standardize failed detail images on the `imageLoadFailed` state while retaining the session-level missing-media circuit breaker
-
-## Previous Updates In 0.3.7
-
-- start recommendation-status polling two seconds after upload recognition completes, then force-refresh the meal detail when recommendations finish
-- render recipe ingredients as wrapping tags and cooking instructions as individually numbered steps instead of concatenated paragraphs
-- replace failed historical meal images with a stable “历史图片不可用” state and stop automatic 404 refresh loops
-
-## Previous Updates In 0.3.6
-
-- redesign the nutrition-detail hierarchy around one compact meal overview, clearer analysis sections, and a calmer future-24-hour recommendation flow
-- replace the repeated missing-recipe placeholders with one honest backend-availability note, while keeping all returned portions and nutrients visible
-- collapse failed meal photos into a compact fallback instead of leaving a large blank hero, and retain a single signed-media refresh attempt
-- refine the dashboard, trends, nutrition capture, AI guidance, and settings surfaces with consistent section rhythm, press feedback, consumer-facing copy, and softer data cards
-- remove model and backend URL details from consumer UI while preserving all underlying API adaptations
-
-## Previous Updates In 0.3.5
-
-- make future-meal tabs show concise breakfast, lunch, and dinner labels instead of squeezing full menu names into three narrow columns
-- keep the complete menu title in the selected meal card and expose backend-provided portion and protein values for each dish
-- hide empty ingredient, cooking-step, and health-benefit rows while clearly identifying recipe details that the backend did not provide
-- support additional compatible ingredient and cooking-step aliases when future backend responses include them
-
-## Previous Updates In 0.3.4
-
-- restore nutrition, training, sleep, activity, and recovery trends to one continuously scrollable page
-- add a non-exclusive trend index that jumps to each section without hiding or unloading the others
-- restore the nutrition page's Natural Table visual language, meal emojis, organic background, steam loading animation, and colorful nutrition accents
-- retain the v0.3.3 two-stage upload, recommendation polling, timeout recovery, and duplicate-submission protection
-- keep nutrition trend metrics full-width while restoring the richer surrounding trend presentation
-
-## Previous Updates In 0.3.3
-
-- show meal recognition and core nutrition results as soon as upload returns, without waiting for future-diet recommendations
-- poll recommendation status independently every two seconds, stop after 90 seconds, and clean up on page hide or unload
-- retry only the recommendation endpoint after recommendation failure; image upload and recognition are never repeated
-- recover ambiguous client upload timeouts by refreshing recent meals before asking the user to try again
-- remove user-confirmation questions while retaining confidence, portion assumptions, and uncertainty notes
-- support current and legacy recommendation shapes without treating temporarily empty recipe arrays as meal failures
-
-## Previous Updates In 0.3.2
-
-- unified all six pages around the established green health-product palette and a calmer data-first hierarchy
-- changed nutrition trends from two cards per row to one full-width metric per row
-- added trend-category switching so only the active group is rendered, with heart-rate detail deferred until sleep is opened
-- redesigned AI recommendations without the purple starfield, glow effects, or continuous decorative animation
-- simplified nutrition capture, nutrition detail, and settings into consistent white surfaces with restrained green accents
-- fixed the settings page remaining blank when login restoration completed after initial page creation
-
-## Previous Updates In 0.3.1
-
-- display every backend-provided follow-up meal instead of truncating the list to one recipe
-- add a compact meal switcher so lunch, dinner, snack, or next-day meals remain easy to scan
-- remove model names, legacy-analysis labels, and upgrade controls from consumer nutrition screens
-- turn the top-level analysis conclusion into a concise meal brief with the full analysis below
-- support additional dish calorie and content field aliases without rendering misleading `0 kcal` values
-- simplify poster status copy while retaining backend-verified nutrition metrics and full scrolling
-
-## Previous Updates In 0.3.0
-
-- switched mini program authentication to `/api/v1/auth/wechat-login`
-- preserved signed nutrition-media query strings and added bounded expired-link recovery
-- added dashboard nutrition priority cards, metric-specific source dates, and minute-based sedentary display
-- added five nutrition trend series with averages calculated only from recorded days
-- exposed the backend model, stale-source date, prompt version, and data completeness in AI guidance
-- adapted user profile reads and updates to `/api/v1/user/profile`
-- exposed profile and device settings through the main tab bar
-- moved nutrition posters to the on-demand backend generation flow
-- added full-height poster preview, safe-area actions, complete-image saving, and retry states
-- prioritized calorie ranges, confidence, confirmation questions, and concise health insights
-- switched next-meal content to `next_meal_recipes` and reduced it to one focused menu
-- reorganized AI recommendations into nutrition, recovery, activity, and health knowledge
+- Today and Trends request smaller mobile responses. Charts reuse their layout, open on the latest dates and pause drawing when hidden. Empty metrics keep their place without displaying false zeroes.
+- Meals prepare the selected detail while the page opens. During analysis, previews can show food weights, calories and macronutrients. Recipe updates arrive with the status response when supported. Returning to the list keeps a pending meal in view.
+- The AI tab can reuse a recent dated recommendation from Today. The displayed source date still distinguishes older advice. Manual refreshes request new data.
+- Settings gives profile and goals priority over device checks. Saved authorization and a live connection are separate states. Goal and journal editors keep drafts out of per-keystroke view updates.
+- The research pages start a read when tapped and reuse fresh results briefly. Coverage details and journal pages render incrementally. A pull refresh bypasses a completed cached result.
+- Request and view caches are scoped to the session and date. A change to the relevant data invalidates stale reads. The diagnostic switch for saving small meal images remains off by default.

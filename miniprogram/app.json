@@ -7,16 +7,38 @@
     "pages/ai/ai",
     "pages/settings/settings"
   ],
+  "subpackages": [
+    {
+      "root": "packageResearch",
+      "name": "research",
+      "pages": [
+        "data-sources/data-sources",
+        "data-quality/data-quality",
+        "health-journal/health-journal"
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/index/index": {
+      "network": "all",
+      "packages": ["research"]
+    },
+    "pages/settings/settings": {
+      "network": "wifi",
+      "packages": ["research"]
+    }
+  },
+  "lazyCodeLoading": "requiredComponents",
   "window": {
-    "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#2E7D32",
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#12372B",
     "navigationBarTitleText": "健康助理",
     "navigationBarTextStyle": "white",
-    "backgroundColor": "#F5F5F5"
+    "backgroundColor": "#EEF3F1"
   },
   "tabBar": {
-    "color": "#666666",
-    "selectedColor": "#2E7D32",
+    "color": "#64746D",
+    "selectedColor": "#185A35",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "white",
     "list": [

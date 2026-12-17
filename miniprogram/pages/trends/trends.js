@@ -1,12 +1,56 @@
+const { updateView, lightHaptic, loadWithSnapshot } = require('../../utils/view-state.js')
 // pages/trends/trends.js
-const { getOuraSleepGrouped, getOuraReadiness, getOuraActivity, getOuraStress, getOuraSpo2, getTrainingTrends, getOuraHeartrateDetails, getDashboard, getTrendsOverview, getNutritionWeekly } = require('../../utils/request.js')
-const { formatLocalDate, getRecentLocalDates } = require('../../utils/date.js')
-const { showPageAuthFailure, loadPageAfterAuthentication, retryPageAuthentication } = require('../../utils/page-auth.js')
+const {
+  getTrendsBundle,
+  getOuraSleepGrouped,
+  getOuraReadiness,
+  getOuraActivity,
+  getOuraStress,
+  getOuraSpo2,
+  getTrainingTrends,
+  getOuraHeartrateDetails,
+  legacyFallback,
+  getDashboard,
+  getTrendsOverview,
+  getNutritionWeekly
+} = require('../../utils/request.js')
+const { formatLocalDate, getRecentLocalDates, parseSafeDate } = require('../../utils/date.js')
+const { readSnapshot, writeSnapshot } = require('../../utils/swr-cache.js')
+const { showPageAuthFailure, retryPageAuthentication, resumePage, needsRefresh, loadView } = require('../../utils/page-auth.js')
+
+const TRENDS_SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000
+
+// 保留分类锚点，仅在图表接近视口时交付有值的柱列。
+const SERIES = {
+  training: ['fatBurnData', 'zone2Data', 'caloriesData'],
+  sleep: ['sleepScoreData', 'totalSleepData', 'deepSleepData', 'remSleepData', 'hrvData', 'rhrData', 'spo2Data', 'breathData', 'hrPositionData'],
+  activity: ['readinessData', 'activityScoreData', 'stepsData', 'sedentaryData'],
+  recovery: ['stressedData', 'restoredData']
+}
+
+// 同一组日期可能画多张图。每批响应只为每个数据源建一次索引。
+function indexByDay(rows) {
+  if (!Array.isArray(rows)) return rows
+  const index = Object.create(null)
+  for (const row of rows) index[row.date] = row
+  return index
+}
 
 Page({
   data: {
     loading: true,
     authError: '',
+    loadError: '',
+    hasContent: false,
+    mounted: {},
+    missing: {},
+    selectedDays: 7,
+    dayOptions: [
+      { days: 7, label: '7天' },
+      { days: 14, label: '14天' },
+      { days: 30, label: '30天' }
+    ],
+    selectedDate: '', selectedBarInfo: null,
     dateRange: '',
     trendAnchors: [
       { key: 'nutrition', label: '饮食', icon: '🥗' },
@@ -24,10 +68,6 @@ Page({
     avgZone2: 0,
     zone2AvgPercent: 50,
     zone2LabelBelow: false,
-    hiData: [],  // Zone4-5高强度
-    avgHi: 0,
-    hiAvgPercent: 50,
-    hiLabelBelow: false,
     caloriesData: [],
     avgCalories: 0,
     caloriesAvgPercent: 50,
@@ -101,42 +141,67 @@ Page({
     hrPositionAvgPercent: 50,
     hrPositionLabelBelow: false,
     nutritionTrendCards: [],
+    nutritionOptions: [],
+    nutritionField: 'calories',
+    showAllNutrition: false,
     nutritionRecordedDays: 0,
     nutritionExpectedDays: 7,
   },
 
   onLoad() {
-    console.log('趋势页面加载')
     this._isActive = true
+    this._visible = true
     this._hasShownOnce = false
-    this.setDateRange()
-
-    loadPageAfterAuthentication(this, () => this.loadData({ silent: true }))
+    return loadWithSnapshot(this, 'trends:' + this.data.selectedDays,
+      snapshot => this.setDateRange(this.data.selectedDays, {}, snapshot),
+      () => this.loadData({ silent: true }))
   },
 
   onUnload() {
     this._isActive = false
+    this.onHide()
+  },
+
+  onHide() {
+    this._visible = false
+    this.disconnectCharts()
   },
 
   onShow() {
+    this._visible = true
     if (!this._hasShownOnce) {
       this._hasShownOnce = true
       return
     }
 
+    if (this.onLoginSuccess()) return
+    if (this._rangeDay !== formatLocalDate()) {
+      this.switchRange(this.data.selectedDays)
+      return
+    }
     const lastRefresh = wx.getStorageSync('trendsLastRefresh')
     const now = Date.now()
 
     const app = getApp()
-    if (app.globalData.isLoggedIn && (!lastRefresh || now - lastRefresh > 10 * 60 * 1000)) {
+    if (app.globalData.isLoggedIn && (!lastRefresh || needsRefresh(this) || this.data.loadError || formatLocalDate(lastRefresh) !== formatLocalDate() || now - lastRefresh > 10 * 60 * 1000)) {
       this.loadData({ silent: true })
     }
+    if (this._viewModel) this.observeCharts()
   },
 
   onLoginSuccess() {
-    console.log('趋势页面：收到登录成功通知')
-    if (this._isActive) this.setData({ authError: '' })
+    if (!resumePage(this)) return false
+    this.setDateRange()
     this.loadData({ silent: true })
+    return true
+  },
+
+  resetSessionState() {
+    this.disconnectCharts()
+    this._viewModel = null
+    this._mounted = {}
+    this._bundleViews = null
+    this._rangeDay = ''
   },
 
   onAuthFailure(error) {
@@ -147,19 +212,20 @@ Page({
     return retryPageAuthentication(this, () => this.loadData({ silent: true }))
   },
 
-  onPullDownRefresh() {
-    // 下拉刷新时强制跳过缓存
-    const { clearAllCache } = require('../../utils/request.js')
-    clearAllCache()
-    this.loadData({ silent: false }).then(() => {
-      wx.stopPullDownRefresh()
-    })
+  retryLoad() {
+    return this.loadData({ silent: false })
   },
 
-  setDateRange() {
+  onPullDownRefresh() {
+    if (this.data.authError) return this.retryAuthentication().finally(() => wx.stopPullDownRefresh())
+    return this.retryLoad().finally(() => wx.stopPullDownRefresh())
+  },
+
+  setDateRange(days = this.data.selectedDays || 7, patch = {}, snapshot) {
+    this._rangeDay = formatLocalDate()
     const today = new Date()
-    const weekAgo = new Date(today)
-    weekAgo.setDate(weekAgo.getDate() - 6)
+    const start = new Date(today)
+    start.setDate(start.getDate() - (days - 1))
 
     const formatDate = (date) => {
       const month = date.getMonth() + 1
@@ -167,23 +233,179 @@ Page({
       return `${month}/${day < 10 ? '0' + day : day}`
     }
 
+    const range = {
+      ...patch,
+      dateRange: `${formatDate(start)} - ${formatDate(today)}`
+    }
+    // 已有同日图表时一次替换周期、标题与可见图表，避免中间的空白页。
+    if (snapshot) this.renderTrends(snapshot, range)
+    else updateView(this, range)
+  },
+
+  selectDayRange(event) {
+    const days = Number(event.currentTarget.dataset.days)
+    if (![7, 14, 30].includes(days) || days === this.data.selectedDays) return
+    lightHaptic()
+    return this.switchRange(days)
+  },
+
+  switchRange(days) {
+    if (!getApp().globalData.isLoggedIn) return
+    this.disconnectCharts()
+    this._viewModel = null
+    this._mounted = {}
+    const snapshot = readSnapshot(`trends:${days}`, TRENDS_SNAPSHOT_TTL_MS, this._viewLoginAt)
+    this._hasLoadedOnce = Boolean(snapshot)
+    this.setDateRange(days, {
+      selectedDays: days, selectedDate: '', selectedBarInfo: null, loadError: '',
+      loading: !snapshot, hasContent: !!snapshot, mounted: {}
+    }, snapshot)
+    return this.loadData({ silent: true, newRange: true })
+  },
+
+  disconnectCharts() {
+    if (this._observer) this._observer.disconnect()
+    this._observer = null
+    this._mountQueue = null
+  },
+
+  mountSection(key) {
+    this.mountSections([key])
+  },
+
+  mountSections(keys) {
+    if (!this._isActive || this._visible === false || !this._viewModel) return
+    const patch = {}
+    for (const key of keys) {
+      if (!SERIES[key] || this._mounted[key]) continue
+      this._mounted[key] = true
+      for (const field of SERIES[key]) patch[field] = this._viewModel[field]
+    }
+    if (!Object.keys(patch).length) return
+    updateView(this, { ...patch, mounted: { ...this._mounted } })
+    if (Object.keys(this._mounted).length === Object.keys(SERIES).length) this.disconnectCharts()
+  },
+
+  observeCharts() {
+    if (!this._isActive || this._visible === false || this._observer || !this.data.hasContent) return
+    if (Object.keys(this._mounted).length === Object.keys(SERIES).length) return
+    try {
+      const observer = wx.createIntersectionObserver(this, { observeAll: true, nativeMode: true })
+      this._observer = observer
+      observer.relativeToViewport({ bottom: 600 }).observe('.deferred-charts', result => {
+        if (observer !== this._observer || result.intersectionRatio <= 0) return
+        if (!result.id) return this.mountSections(Object.keys(SERIES))
+        const key = result.id.replace('trend-', '')
+        if (typeof wx.nextTick !== 'function') return this.mountSection(key)
+        if (this._mountQueue) return this._mountQueue.add(key)
+        const queue = this._mountQueue = new Set([key])
+        wx.nextTick(() => {
+          if (this._mountQueue !== queue || this._observer !== observer) return
+          this._mountQueue = null
+          this.mountSections(queue)
+        })
+      })
+    } catch (error) {
+      this.disconnectCharts()
+      this.mountSections(Object.keys(SERIES))
+    }
+  },
+
+  // 完整数据留在逻辑层。切换指标不触发请求，也不改写快照。
+  nutritionView(cards = [], field = this.data.nutritionField, all = this.data.showAllNutrition) {
+    const selected = cards.find(card => card.field === field) || cards[0]
+    return {
+      nutritionField: selected?.field || field,
+      showAllNutrition: all,
+      nutritionTrendCards: all || !selected ? cards : [selected]
+    }
+  },
+
+  selectNutritionMetric(event) {
+    const field = event.currentTarget.dataset.field
+    const cards = this._viewModel?.nutritionTrendCards
+    if (!cards?.length) return
+    const all = field === 'all' && !this.data.showAllNutrition
+    const selected = field === 'all' ? this.data.nutritionField : field
+    if (all === this.data.showAllNutrition && selected === this.data.nutritionField) return
+    updateView(this, { ...this.nutritionView(cards, selected, all), selectedDate: '', selectedBarInfo: null })
+  },
+
+  renderTrends(model, range = {}) {
+    // 旧快照也可能包含整组占位日期。没有任何可绘制值时保留标题和锚点，
+    // 不把横跨 30 天的空柱发送给视图，也不显示误导性的平均 0。
+    const missing = {}
+    const view = { ...model }
+    for (const [key, fields] of Object.entries(SERIES)) {
+      for (const field of fields) {
+        if (model[field]?.some(point => !point.isEmpty)) continue
+        missing[field] = true
+        view[field] = []
+      }
+      if (fields.every(field => missing[field])) missing[key] = true
+    }
+    this._viewModel = view
+    if (!this._mounted) this._mounted = {}
+    if (typeof wx.createIntersectionObserver !== 'function') {
+      for (const key of Object.keys(SERIES)) this._mounted[key] = true
+    }
+    const cards = model.nutritionTrendCards || []
+    const patch = {
+      ...view, ...range, missing, loading: false, hasContent: true, loadError: '',
+      mounted: { ...this._mounted },
+      ...this.nutritionView(cards),
+      nutritionOptions: cards.map(({ field, label, average, unit }) => ({ field, label, average, unit }))
+    }
+    for (const key of Object.keys(SERIES)) {
+      if (!this._mounted[key]) {
+        for (const field of SERIES[key]) delete patch[field]
+      }
+    }
+    updateView(this, patch, () => this.observeCharts())
+  },
+
+  onBarTap(event) {
+    const { metric, date, value, unit = '' } = event.currentTarget.dataset || {}
+    if (!date) return
+    lightHaptic()
+    const shortDate = String(date).slice(5).replace('-', '/')
     this.setData({
-      dateRange: `${formatDate(weekAgo)} - ${formatDate(today)}`
+      selectedDate: date,
+      selectedBarInfo: {
+        metric: metric || '',
+        text: value === '-' || value === '--' || value === '—' ? `${shortDate} · 暂无记录` : `${shortDate} · ${value}${unit}`
+      }
     })
   },
 
   jumpToTrendSection(event) {
     const key = event.currentTarget.dataset.key
-    if (!key) return
-    wx.pageScrollTo({
+    if (!key || !this.data.hasContent) return
+    const order = ['training', 'sleep', 'activity', 'recovery', 'nutrition']
+    const limit = order.indexOf(key)
+    if (limit >= 0) {
+      this.mountSections(order.slice(0, limit + 1))
+    } else {
+      this.mountSection(key)
+    }
+    const scroll = () => wx.pageScrollTo({
       selector: `#trend-${key}`,
-      duration: 320
+      offsetTop: -Math.round((wx.getWindowInfo?.().windowWidth || 375) * 174 / 750),
+      duration: 220
     })
+    if (typeof wx.nextTick === 'function') wx.nextTick(scroll)
+    else scroll()
   },
 
-  // 获取过去7天的日期列表（从6天前到今天）
+  // 获取当前选定天数（默认7天）的日期列表
   getLast7Days() {
-    return getRecentLocalDates(7)
+    const days = this.data.selectedDays || 7
+    const today = formatLocalDate()
+    if (this._dates?.length !== days || this._dates[days - 1] !== today) {
+      this._dates = getRecentLocalDates(days)
+      this._dayLabels = {}
+    }
+    return this._dates
   },
 
   /**
@@ -191,52 +413,82 @@ Page({
    * 使用缓存减少请求，保持原有数据处理逻辑
    */
   loadData(options = {}) {
-    if (this._loadPromise) {
-      return this._loadPromise
-    }
-
-    const loadPromise = this.performLoadData(options).finally(() => {
-      if (this._loadPromise === loadPromise) {
-        this._loadPromise = null
-      }
-    })
-
-    this._loadPromise = loadPromise
-    return loadPromise
+    return loadView(this, `trends:${this.data.selectedDays || 7}`, options)
   },
 
   async performLoadData(options = {}) {
-    const { silent = false } = options
-    const shouldShowLoading = !this._hasLoadedOnce || !silent
+    const { silent = false, current } = options
+    const shouldShowLoading = !this._hasLoadedOnce && !this.data.loading
+    const days = this.data.selectedDays || 7
 
     if (shouldShowLoading) {
-      this.setData({ loading: true })
+      this.setData({ loading: true, loadError: '' })
     }
 
-    const startTime = Date.now()
     const trendDates = this.getLast7Days()
     const trendStartDate = trendDates[0]
     const trendEndDate = trendDates[trendDates.length - 1]
 
     try {
-      // 并行加载所有数据（缓存层会自动去重和复用）
-      console.log('[Performance] 趋势页加载开始')
-      const [sleepGroupedRes, readinessRes, activityRes, stressRes, spo2Res, trainingRes, dashboardRes, overviewRes, nutritionWeeklyRes] = await Promise.all([
-        getOuraSleepGrouped(7).catch(err => { console.warn('分组睡眠数据获取失败:', err); return null }),
-        // getOuraSleep(7) 已移除 - HRV/RHR/呼吸从 grouped segments 提取
-        getOuraReadiness(7).catch(err => { console.warn('准备度数据获取失败:', err); return null }),
-        getOuraActivity(7).catch(err => { console.warn('活动数据获取失败:', err); return null }),
-        getOuraStress(7).catch(err => { console.warn('压力数据获取失败:', err); return null }),
-        getOuraSpo2(7).catch(err => { console.warn('血氧数据获取失败:', err); return null }),
-        getTrainingTrends(7).catch(err => { console.warn('训练数据获取失败:', err); return null }),
-        getDashboard().catch(err => { console.warn('Dashboard数据获取失败:', err); return null }),
-        getTrendsOverview(trendStartDate, trendEndDate).catch(err => { console.warn('综合趋势数据获取失败:', err); return null }),
-        getNutritionWeekly().catch(err => { console.warn('营养周数据获取失败:', err); return null })
-      ])
+      // 优先使用单请求聚合 BFF（1 次请求替代原 16 个请求）
+      let sleepGroupedRes = null
+      let readinessRes = null
+      let activityRes = null
+      let stressRes = null
+      let spo2Res = null
+      let trainingRes = null
+      let dashboardRes = null
+      let overviewRes = null
+      let nutritionWeeklyRes = null
+      let heartrateRecords = null
+      let nutritionTargets = null
 
-      console.log(`[Performance] 趋势页API请求完成，耗时 ${Date.now() - startTime}ms`)
+      const bundle = await getTrendsBundle(days, !silent).catch(legacyFallback)
+      if (!current()) return
+      if (bundle) {
+        // 请求缓存命中同一对象时，复用已计算的图表。刷新或失效后返回新对象。
+        const cached = this._bundleViews?.get(bundle)
+        if (cached && cached.days === days && cached.end === trendEndDate) {
+          this._hasLoadedOnce = true
+          this.renderTrends(cached.view)
+          return
+        }
+        sleepGroupedRes = bundle.sleep_grouped || null
+        readinessRes = bundle.readiness || null
+        activityRes = bundle.activity || null
+        stressRes = bundle.stress || null
+        spo2Res = bundle.spo2 || null
+        trainingRes = bundle.training || null
+        dashboardRes = bundle.dashboard || null
+        overviewRes = bundle.overview || null
+        nutritionWeeklyRes = bundle.nutrition_weekly || {
+          recorded_days: bundle.nutrition_recorded_days,
+          expected_days: bundle.nutrition_expected_days
+        }
+        heartrateRecords = Array.isArray(bundle.heartrate_details) ? bundle.heartrate_details : []
+        nutritionTargets = bundle.nutrition_targets || null
+        if (nutritionTargets) {
+          const app = getApp()
+          if (app && app.globalData) app.globalData.nutritionTargets = nutritionTargets
+        }
+      } else {
+        ;[sleepGroupedRes, readinessRes, activityRes, stressRes, spo2Res, trainingRes, dashboardRes, overviewRes, nutritionWeeklyRes] = await Promise.all([
+          getOuraSleepGrouped(days).catch(() => null),
+          getOuraReadiness(days).catch(() => null),
+          getOuraActivity(days).catch(() => null),
+          getOuraStress(days).catch(() => null),
+          getOuraSpo2(days).catch(() => null),
+          getTrainingTrends(days).catch(() => null),
+          getDashboard().catch(() => null),
+          getTrendsOverview(trendStartDate, trendEndDate).catch(() => null),
+          days === 7 ? getNutritionWeekly().catch(() => null) : null
+        ])
+        if (!current()) return
+        if (![sleepGroupedRes, readinessRes, activityRes, stressRes, spo2Res, trainingRes, overviewRes].some(Boolean)) {
+          throw new Error('趋势数据暂时不可用')
+        }
+      }
 
-      // 组装数据格式（传入 dashboard 数据用于补充今天的睡眠评分）
       const trendsData = {
         sleep: this.transformSleepGroupedData(sleepGroupedRes?.records || [], dashboardRes),
         sleepDetail: this.extractSleepDetailFromGrouped(sleepGroupedRes?.records || []),
@@ -245,39 +497,37 @@ Page({
         stress: this.transformStressData(stressRes?.records || []),
         spo2: this.transformSpo2Data(spo2Res?.records || []),
         training: this.transformTrainingData(trainingRes?.exercises || []),
-        heartrate: []
+        heartrate: heartrateRecords ? this.transformHeartrateData(heartrateRecords) : []
       }
 
-      if (!this._isActive) return
-      this.processAndSetData(trendsData)
-      this.setData({
-        nutritionTrendCards: this.buildNutritionTrendCards(overviewRes?.nutrition),
-        nutritionRecordedDays: Number(nutritionWeeklyRes?.recorded_days) || 0,
-        nutritionExpectedDays: Number(nutritionWeeklyRes?.expected_days) || 7
+      if (!current()) return
+      const nutritionTrendCards = this.buildNutritionTrendCards(overviewRes?.nutrition, nutritionTargets)
+      const nutritionRecordedDays = Number(bundle?.nutrition_recorded_days ?? nutritionWeeklyRes?.recorded_days ?? nutritionTrendCards.find(card => card.field === 'meals_count')?.recordedCount) || 0
+      const nutritionExpectedDays = Number(bundle?.nutrition_expected_days ?? nutritionWeeklyRes?.expected_days) || days
+
+      const viewPatch = this.processAndSetData(trendsData, {
+        nutritionTrendCards,
+        nutritionRecordedDays,
+        nutritionExpectedDays
       })
       this._hasLoadedOnce = true
-      console.log(`[Performance] 趋势页加载完成，总耗时 ${Date.now() - startTime}ms`)
-
+      if (bundle && viewPatch) {
+        if (!this._bundleViews) this._bundleViews = new WeakMap()
+        this._bundleViews.set(bundle, { days, end: trendEndDate, view: viewPatch })
+      }
+      if (viewPatch) writeSnapshot(`trends:${days}`, viewPatch, this._viewLoginAt)
       wx.setStorageSync('trendsLastRefresh', Date.now())
-      this.loadHeartrateTrendData()
+
+      if (heartrateRecords === null) {
+        this.loadHeartrateTrendData(days, current)
+      }
 
     } catch (error) {
-      console.error('加载趋势数据失败:', error)
-      if (!this._isActive) return
-      if (shouldShowLoading) {
-        this.setData({ loading: false })
-      }
-
-      if (!silent || !this._hasLoadedOnce) {
-        wx.showToast({
-          title: '加载失败，请重试',
-          icon: 'none'
-        })
-      }
-    } finally {
-      if (shouldShowLoading && this._isActive) {
-        this.setData({ loading: false })
-      }
+      if (!current()) return
+      updateView(this, {
+        loading: false,
+        loadError: this.data.hasContent ? '更新失败，已保留上次趋势' : '暂时无法加载此周期的趋势'
+      })
     }
   },
 
@@ -310,13 +560,13 @@ Page({
     }))
   },
 
-  buildNutritionTrendCards(nutrition = {}) {
+  buildNutritionTrendCards(nutrition = {}, targets = null) {
     nutrition = nutrition || {}
     const definitions = [
-      { field: 'calories', label: '热量', unit: 'kcal', decimals: 0, tone: 'calories', referenceMax: 2000, scaleStep: 500 },
-      { field: 'protein_g', label: '蛋白质', unit: 'g', decimals: 1, tone: 'protein', referenceMax: 60, scaleStep: 20 },
-      { field: 'carbs_g', label: '碳水', unit: 'g', decimals: 1, tone: 'carbs', referenceMax: 250, scaleStep: 50 },
-      { field: 'fat_g', label: '脂肪', unit: 'g', decimals: 1, tone: 'fat', referenceMax: 65, scaleStep: 20 },
+      { field: 'calories', label: '热量', unit: 'kcal', decimals: 0, tone: 'calories', referenceMax: Number(targets?.calories) || 2000, scaleStep: 500 },
+      { field: 'protein_g', label: '蛋白质', unit: 'g', decimals: 1, tone: 'protein', referenceMax: Number(targets?.protein_g) || 60, scaleStep: 20 },
+      { field: 'carbs_g', label: '碳水', unit: 'g', decimals: 1, tone: 'carbs', referenceMax: Number(targets?.carbs_g) || 250, scaleStep: 50 },
+      { field: 'fat_g', label: '脂肪', unit: 'g', decimals: 1, tone: 'fat', referenceMax: Number(targets?.fat_g) || 65, scaleStep: 20 },
       { field: 'meals_count', label: '记录餐数', unit: '餐', decimals: 0, tone: 'meals', referenceMax: 4, scaleStep: 1 }
     ]
     const mealSeries = this.normalizeNutritionSeries(nutrition.meals_count, 'meals_count')
@@ -360,18 +610,18 @@ Page({
         averagePercent,
         averageLineBottom,
         hasAverage: average !== null,
-        ariaLabel: `${label}近7日趋势，统一刻度0到${scaleMax}${unit}，${valid.length}个记录日，日均${average === null ? '暂无' : average.toFixed(decimals)}${unit}`,
+        ariaLabel: `${label}近${this.data.selectedDays}日趋势，统一刻度0到${scaleMax}${unit}，${valid.length}个记录日，日均${average === null ? '暂无' : average.toFixed(decimals)}${unit}`,
         values: series.map(item => {
           const isEmpty = !isRecordedPoint(item)
           const percent = isEmpty || scaleMax <= 0 || item.value <= 0
             ? 0
             : Math.min(100, Math.round((item.value / scaleMax) * 100))
           return {
-            ...item,
+            date: item.date,
             isEmpty,
             percent,
             display: isEmpty ? '--' : item.value.toFixed(decimals),
-            dayLabel: item.date ? `周${this.getDayLabel(item.date)}` : '--',
+            dayLabel: item.date ? `周${this.weekday(item.date)}` : '--',
             dateLabel: item.date ? item.date.slice(5).replace('-', '/') : '--'
           }
         })
@@ -615,45 +865,44 @@ Page({
     return Math.round((calories * weightedFatRatio) / 7.7)
   },
 
-  processAndSetData(data) {
+  processAndSetData(data, extraPatch = {}) {
     // 处理 Polar 训练数据
-    const trainingDays = data.training || []
+    const trainingDays = indexByDay(data.training || [])
     const fatBurnResult = this.processMetric(trainingDays, 'fat_burn')
     const zone2Result = this.processMetric(trainingDays, 'zone2_min')
-    const hiResult = this.processMetric(trainingDays, 'hi_min')  // Zone4-5高强度
     const caloriesResult = this.processMetric(trainingDays, 'calories')
 
     // 处理 Oura 睡眠数据（使用叠加方式显示主睡眠+午睡）
-    const sleepDays = data.sleep || []
+    const sleepDays = indexByDay(data.sleep || [])
     const sleepScoreResult = this.processStackedMetric(sleepDays, 'baseScore', 'napScoreBoost')
     const totalSleepResult = this.processStackedMetric(sleepDays, 'mainSleepHours', 'napHours', 1)
     const deepSleepResult = this.processStackedMetric(sleepDays, 'mainDeepMin', 'napDeepMin')
     const remSleepResult = this.processStackedMetric(sleepDays, 'mainRemMin', 'napRemMin')
 
     // 血氧SpO2从独立API获取
-    const spo2Days = data.spo2 || []
+    const spo2Days = indexByDay(data.spo2 || [])
     const spo2Result = this.processMetric(spo2Days, 'spo2', 1)
 
     // 处理 Oura 准备度数据（使用叠加方式显示基础分+午睡加分）
-    const readinessDays = data.readiness || []
+    const readinessDays = indexByDay(data.readiness || [])
     const readinessResult = this.processStackedMetric(readinessDays, 'baseScore', 'napBoost')
 
     // HRV、静息心率、呼吸频率从详细睡眠数据获取
     // 注意：readiness API 的 resting_heart_rate 是贡献度评分(0-100)，不是实际心率
     // 实际静息心率使用 sleep API 的 lowest_heart_rate（睡眠期间最低心率）
-    const sleepDetailDays = data.sleepDetail || []
+    const sleepDetailDays = indexByDay(data.sleepDetail || [])
     const hrvResult = this.processMetric(sleepDetailDays, 'hrv')
     const rhrResult = this.processMetric(sleepDetailDays, 'rhr')  // 实际静息心率 bpm
     const breathResult = this.processMetric(sleepDetailDays, 'breath', 1)
 
     // 处理 Oura 活动数据
-    const activityDays = data.activity || []
+    const activityDays = indexByDay(data.activity || [])
     const activityScoreResult = this.processMetric(activityDays, 'score')
     const stepsResult = this.processMetric(activityDays, 'steps')
     const sedentaryResult = this.processMetric(activityDays, 'sedentary_min')
 
     // 处理 Oura 压力数据
-    const stressDays = data.stress || []
+    const stressDays = indexByDay(data.stress || [])
     const stressedResult = this.processMetric(stressDays, 'stressed_min')
     const restoredResult = this.processMetric(stressDays, 'restored_min')
 
@@ -661,7 +910,7 @@ Page({
     const heartrateDays = data.heartrate || []
     const hrPositionResult = heartrateDays.length > 0 ? this.processHrPositionMetric(heartrateDays) : null
 
-    this.setData({
+    const patch = {
       // Polar 训练数据
       fatBurnData: fatBurnResult.data,
       avgFatBurn: fatBurnResult.avg,
@@ -671,10 +920,6 @@ Page({
       avgZone2: zone2Result.avg,
       zone2AvgPercent: zone2Result.avgPercent,
       zone2LabelBelow: zone2Result.avgLabelBelow,
-      hiData: hiResult.data,
-      avgHi: hiResult.avg,
-      hiAvgPercent: hiResult.avgPercent,
-      hiLabelBelow: hiResult.avgLabelBelow,
       caloriesData: caloriesResult.data,
       avgCalories: caloriesResult.avg,
       caloriesAvgPercent: caloriesResult.avgPercent,
@@ -745,46 +990,35 @@ Page({
       restoredLabelBelow: restoredResult.avgLabelBelow,
 
       // Oura 心率恢复数据
-      ...(hrPositionResult ? {
-        hrPositionData: hrPositionResult.data,
-        avgHrPosition: hrPositionResult.avg,
-        hrPositionAvgPercent: hrPositionResult.avgPercent,
-        hrPositionLabelBelow: hrPositionResult.avgLabelBelow
-      } : {}),
+      hrPositionData: hrPositionResult?.data || [],
+      avgHrPosition: hrPositionResult?.avg ?? 0,
+      hrPositionAvgPercent: hrPositionResult?.avgPercent ?? 0,
+      hrPositionLabelBelow: !!hrPositionResult?.avgLabelBelow,
 
+      ...extraPatch,
       loading: false
-    })
+    }
+    this.renderTrends(patch)
+    return this._viewModel
   },
 
-  async loadHeartrateTrendData() {
-    if (this._heartratePromise) {
-      return this._heartratePromise
+  async loadHeartrateTrendData(days, current) {
+    try {
+      const records = await getOuraHeartrateDetails(days)
+      if (!current() || !records.length) return
+      const result = this.processHrPositionMetric(this.transformHeartrateData(records))
+      const model = {
+        ...this._viewModel,
+        hrPositionData: result.data,
+        avgHrPosition: result.avg,
+        hrPositionAvgPercent: result.avgPercent,
+        hrPositionLabelBelow: result.avgLabelBelow
+      }
+      this.renderTrends(model)
+      writeSnapshot(`trends:${days}`, this._viewModel, this._viewLoginAt)
+    } catch (error) {
+      console.warn('心率详情获取失败:', error.code)
     }
-
-    const heartratePromise = getOuraHeartrateDetails(7)
-      .then(records => {
-        const heartrateDays = this.transformHeartrateData(records || [])
-        const hrPositionResult = this.processHrPositionMetric(heartrateDays)
-
-        if (!this._isActive) return
-        this.setData({
-          hrPositionData: hrPositionResult.data,
-          avgHrPosition: hrPositionResult.avg,
-          hrPositionAvgPercent: hrPositionResult.avgPercent,
-          hrPositionLabelBelow: hrPositionResult.avgLabelBelow
-        })
-      })
-      .catch(err => {
-        console.warn('心率详情获取失败:', err)
-      })
-      .finally(() => {
-        if (this._heartratePromise === heartratePromise) {
-          this._heartratePromise = null
-        }
-      })
-
-    this._heartratePromise = heartratePromise
-    return heartratePromise
   },
 
   /**
@@ -798,23 +1032,12 @@ Page({
   processStackedMetric(days, baseField, boostField, decimals = 0) {
     const last7Days = this.getLast7Days()
 
-    // 创建日期到数据的映射
-    const dataMap = {}
-    days.forEach(day => {
-      dataMap[day.date] = {
-        base: day[baseField],
-        boost: day[boostField] || 0
-      }
-    })
-
-    // 提取7天的值
+    const dataMap = indexByDay(days)
     const rawData = last7Days.map(date => {
       const item = dataMap[date]
-      if (!item || item.base === null || item.base === undefined) {
-        return { base: null, boost: 0, total: null }
-      }
-      const base = Number(item.base)
-      const boost = Number(item.boost) || 0
+      if (item?.[baseField] == null) return { base: null, boost: 0, total: null }
+      const base = Number(item[baseField])
+      const boost = Number(item[boostField]) || 0
       return { base, boost, total: base + boost }
     })
 
@@ -875,30 +1098,23 @@ Page({
    * @returns {Object} { data: Array, avg: Number, avgPercent: Number }
    */
   processMetric(days, field, decimals = 0) {
-    // 获取过去7天的日期
     const last7Days = this.getLast7Days()
-
-    // 创建日期到数据的映射
-    const dataMap = {}
-    days.forEach(day => {
-      dataMap[day.date] = day[field]
-    })
-
-    // 提取7天的值（保留 null/undefined 用于区分空数据）
+    const dataMap = indexByDay(days)
+    let count = 0
+    let sum = 0
+    let maxValue = 1
     const rawValues = last7Days.map(date => {
-      const value = dataMap[date]
-      return value !== null && value !== undefined ? Number(value) : null
+      const raw = dataMap[date]?.[field]
+      const value = raw == null ? null : Number(raw)
+      if (!Number.isFinite(value)) return null
+      if (value > 0) {
+        sum += value
+        count++
+        if (value > maxValue) maxValue = value
+      }
+      return value
     })
-
-    // 计算平均值（排除null和0值）
-    const validValues = rawValues.filter(v => v !== null && v > 0)
-    const avg = validValues.length > 0
-      ? validValues.reduce((a, b) => a + b, 0) / validValues.length
-      : 0
-
-    // 计算最大值用于百分比（排除null）
-    const numericValues = rawValues.map(v => v === null ? 0 : v)
-    const maxValue = Math.max(...numericValues, 1)
+    const avg = count ? sum / count : 0
 
     // 计算均值在图表中的百分比位置
     const avgPercent = Math.round((avg / maxValue) * 100)
@@ -999,13 +1215,22 @@ Page({
   },
 
   /**
-   * 获取星期几标签
+   * 获取星期几标签（使用 iOS 安全的本地日期解析，避免 UTC 偏移导致星期错位）
    */
   getDayLabel(dateStr) {
+    return this.data.selectedDays > 7 ? dateStr.slice(5).replace('-', '/') : this.weekday(dateStr)
+  },
+
+  weekday(dateStr) {
     if (!dateStr) return '-'
 
-    const date = new Date(dateStr)
+    if (!this._dayLabels) this._dayLabels = {}
+    if (this._dayLabels[dateStr]) return this._dayLabels[dateStr]
+    const date = parseSafeDate(dateStr)
+    if (!date || Number.isNaN(date.getTime())) return '-'
     const dayLabels = ['日', '一', '二', '三', '四', '五', '六']
-    return dayLabels[date.getDay()]
+    const label = dayLabels[date.getDay()]
+    this._dayLabels[dateStr] = label
+    return label
   }
 })

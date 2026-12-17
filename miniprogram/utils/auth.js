@@ -5,6 +5,7 @@
  * 不保存 Web 密码、OpenID，也不在客户端写死用户 ID。
  */
 const config = require('./config.js')
+const routes = require('./api-route.js')
 
 const BUSINESS_STORAGE_KEYS = [
   'lastRefreshTime',
@@ -15,14 +16,33 @@ const BUSINESS_STORAGE_KEYS = [
   'settingsLastRefresh'
 ]
 
-const BUSINESS_STORAGE_PREFIXES = ['mealPoster:']
+const BUSINESS_STORAGE_PREFIXES = ['mealPoster:', 'swrSnap:']
 let authenticationPromise = null
+let _sessionCache
+
+function invalidateSessionCache() {
+  _sessionCache = undefined
+}
+
+function cacheSession(key, stored) {
+  const session = stored && typeof stored === 'object' ? Object.freeze({
+    ...stored,
+    accessToken: stored.access_token || stored.accessToken || '',
+    expiresIn: Number(stored.expires_in || stored.expiresIn || 0),
+    authMode: stored.auth_mode || stored.authMode || '',
+    loginAt: Number(stored.login_at || stored.loginAt || 0),
+    expiresAt: Number(stored.expires_at || stored.expiresAt || 0)
+  }) : null
+  _sessionCache = { key, session }
+  return session
+}
 
 function removeStorageKeys(keys) {
   keys.forEach(key => wx.removeStorageSync(key))
 }
 
 function clearLegacyAuthenticationStorage() {
+  invalidateSessionCache()
   removeStorageKeys([
     config.TOKEN_KEY,
     config.USER_INFO_KEY,
@@ -61,17 +81,21 @@ function migrateAuthStorage() {
   return true
 }
 
-function getAuthSession() {
-  const stored = wx.getStorageSync(config.AUTH_SESSION_KEY)
-  if (!stored || typeof stored !== 'object') return null
-  return {
-    ...stored,
-    accessToken: stored.access_token || stored.accessToken || '',
-    expiresIn: Number(stored.expires_in || stored.expiresIn || 0),
-    authMode: stored.auth_mode || stored.authMode || '',
-    loginAt: Number(stored.login_at || stored.loginAt || 0),
-    expiresAt: Number(stored.expires_at || stored.expiresAt || 0)
-  }
+function getAuthSession(refresh = false) {
+  const key = config.AUTH_SESSION_KEY
+  // 全局登录已建立但缺少登录时间时无法确认会话归属，交接本地照片等敏感数据前重新核对。
+  const app = typeof getApp === 'function' && getApp()?.globalData
+  const bound = !app?.isLoggedIn || (app.loginAt && app.loginAt === _sessionCache?.session?.loginAt)
+  if (!refresh && bound && _sessionCache?.key === key) return _sessionCache.session
+  return cacheSession(key, wx.getStorageSync(key))
+}
+
+// 首帧只允许展示同一有效登录的快照，续签中或认证失败时等待统一认证入口。
+function hasReadSession(session = getAuthSession()) {
+  const app = typeof getApp === 'function' && getApp()?.globalData
+  return Boolean(session?.loginAt && isAuthSessionValid(session) && !app?.authError &&
+    (app?.isLoggedIn !== false || app.isLoggingIn) &&
+    (!app?.loginAt || app.loginAt === session.loginAt))
 }
 
 function isAuthSessionValid(session = getAuthSession()) {
@@ -82,13 +106,19 @@ function isAuthSessionValid(session = getAuthSession()) {
   return expiresAt > Date.now() + config.AUTH_EXPIRY_SKEW_MS
 }
 
-function getAccessToken() {
-  const session = getAuthSession()
+function getAccessToken(refresh = false) {
+  const session = getAuthSession(refresh)
   return session && session.accessToken ? session.accessToken : ''
 }
 
 function clearAuthSession() {
+  clearPreviewPermission()
   clearLegacyAuthenticationStorage()
+}
+
+function clearPreviewPermission() {
+  require('./swr-cache.js').removeSnapshot(config.PREVIEW_SNAPSHOT)
+  wx.removeStorageSync(config.PREVIEW_LOGIN_KEY)
 }
 
 function createAuthError(statusCode, data = {}, header = {}) {
@@ -103,7 +133,7 @@ function createAuthError(statusCode, data = {}, header = {}) {
     422: '认证请求结构错误，请联系开发者',
     429: rateLimitMessage,
     500: '服务端异常，请稍后重试',
-    502: '微信认证服务暂时不可用',
+    502: '这次登录没有收到有效响应，请稍后重试',
     503: '服务暂不可用'
   }
 
@@ -138,10 +168,13 @@ function getWechatCode() {
 }
 
 function exchangeWechatCode(code) {
+  const base = routes.writeBase()
+  const epoch = routes.current()
   return new Promise((resolve, reject) => {
     wx.request({
-      url: `${config.API_BASE_URL}/api/v1/auth/miniprogram-login`,
+      url: `${base}/api/v1/auth/miniprogram-login`,
       method: 'POST',
+      ...(base === config.DIRECT_API_BASE_URL ? { enableHttp2: true } : {}),
       data: { code },
       header: { 'Content-Type': 'application/json' },
       timeout: config.REQUEST_TIMEOUT,
@@ -150,9 +183,11 @@ function exchangeWechatCode(code) {
           resolve(response.data)
           return
         }
+        if (base === config.DIRECT_API_BASE_URL && response.statusCode >= 500) routes.failed(epoch)
         reject(createAuthError(response.statusCode, response.data, response.header || {}))
       },
       fail(error) {
+        if (base === config.DIRECT_API_BASE_URL) routes.failed(epoch, error)
         const isTimeout = /timeout/i.test(error.errMsg || '')
         reject({
           code: isTimeout ? 'TIMEOUT' : -1,
@@ -164,7 +199,7 @@ function exchangeWechatCode(code) {
   })
 }
 
-function persistAuthSession(response) {
+function saveAuthSession(response) {
   if (!response?.access_token || response.auth_mode !== config.AUTH_MODE) {
     throw {
       code: 'INVALID_AUTH_RESPONSE',
@@ -190,7 +225,9 @@ function persistAuthSession(response) {
   }
 
   // 单 key 写入，避免 token 与过期时间只更新一半。
+  clearPreviewPermission()
   wx.setStorageSync(config.AUTH_SESSION_KEY, storedSession)
+  cacheSession(config.AUTH_SESSION_KEY, storedSession)
   removeStorageKeys([
     config.TOKEN_KEY,
     config.USER_INFO_KEY,
@@ -213,15 +250,22 @@ function persistAuthSession(response) {
 async function performSilentLogin() {
   let lastError = null
 
-  // 微信 code 无效时只重新获取一次；其他错误均不自动重试。
+  // 仅在微信未发出 code 或服务明确判定 code 失效时再取一次。
+  // 共用一次线路探测。认证 POST 未知结果、限流和拒绝授权都不重发。
+  const route = routes.prepareLogin()
+  const started = Date.now()
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const code = await getWechatCode()
     try {
+      const [code] = await Promise.all([getWechatCode(), route])
       const response = await exchangeWechatCode(code)
-      return persistAuthSession(response)
+      return saveAuthSession(response)
     } catch (error) {
       lastError = error
-      if (error?.code !== 401 || attempt === 1) throw error
+      if (attempt === 1) throw error
+      if (error?.code === 'WECHAT_LOGIN_FAILED' && Date.now() - started < 2500 &&
+          !/cancel|denied|refuse|appid|not logged|未登录|拒绝|取消/i.test(error.detail || '')) {
+        await new Promise(resolve => setTimeout(resolve, 320))
+      } else if (error?.code !== 401) throw error
       console.warn('[Auth] 微信 code 无效，重新获取一次')
     }
   }
@@ -252,6 +296,8 @@ module.exports = {
   clearPersistentBusinessCache,
   clearAuthSession,
   getAuthSession,
+  hasReadSession,
+  invalidateSessionCache,
   getAccessToken,
   isAuthSessionValid,
   ensureAuthenticated

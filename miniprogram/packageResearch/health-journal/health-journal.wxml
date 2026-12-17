@@ -1,0 +1,54 @@
+<view class="research-page">
+  <text class="research-intro">补充测量和生活事件，按发生时间填写（UTC+8）。</text>
+  <view class="research-card">
+    <text class="research-title">{{supersedesId ? '修正这条记录' : '添加记录'}}</text>
+    <text class="research-note" wx:if="{{supersedesId}}">修正后保留旧版本，请确认时间、记录方式和数值。</text>
+    <view class="research-field"><text class="research-label">记录类型</text><picker range="{{types}}" range-key="name" value="{{typeIndex}}" bindchange="selectType" disabled="{{saving || supersedesId}}"><view class="research-picker">{{type.name}} ›</view></picker></view>
+    <view class="journal-times">
+      <picker mode="date" value="{{day}}" end="{{maxDay}}" bindchange="selectDay" disabled="{{saving}}"><view class="research-picker">{{day}}</view></picker>
+      <picker mode="time" value="{{time}}" bindchange="selectTime" disabled="{{saving}}"><view class="research-picker">{{time}}　›</view></picker>
+    </view>
+    <!-- 重置或切换记录时重建原生输入框，避免上次未同步到视图层的输入残留。 -->
+    <block wx:for="{{[formVersion]}}" wx:key="*this">
+      <block wx:if="{{type.kind === 'measurement'}}">
+        <view class="research-field"><text class="research-label">{{type.key === 'blood_pressure' ? '收缩压' : type.name}}（{{type.unit === 'score_0_10' ? '0–10 分' : type.unit}}）</text><input class="research-input" type="digit" value="{{value}}" data-field="value" bindinput="input" bindfocus="clearSaveNotice" disabled="{{saving}}" placeholder="填写数值，0 会被保留" /></view>
+        <view wx:if="{{type.key === 'blood_pressure'}}" class="research-field"><text class="research-label">舒张压（mmHg）</text><input class="research-input" type="digit" value="{{secondaryValue}}" data-field="secondaryValue" bindinput="input" bindfocus="clearSaveNotice" disabled="{{saving}}" /></view>
+        <view class="research-field"><text class="research-label">记录方式</text><picker range="{{methodNames}}" value="{{methodIndex}}" bindchange="selectMethod" disabled="{{saving}}"><view class="research-picker">{{methodNames[methodIndex]}} ›</view></picker></view>
+      </block>
+      <block wx:else>
+        <view class="research-field"><text class="research-label">{{type.key === 'lifestyle' ? '事件名称，如旅行、熬夜、饮酒' : '名称'}}</text><input class="research-input" value="{{label}}" data-field="label" bindinput="input" bindfocus="clearSaveNotice" disabled="{{saving}}" maxlength="200" /></view>
+        <view class="research-field"><text class="research-label">标签（选填，用逗号分隔）</text><input class="research-input" value="{{tags}}" data-field="tags" bindinput="input" bindfocus="clearSaveNotice" disabled="{{saving}}" /></view>
+        <view class="research-field"><text class="research-label">程度 0–10（选填）</text><input class="research-input" type="digit" value="{{severity}}" data-field="severity" bindinput="input" bindfocus="clearSaveNotice" disabled="{{saving}}" /></view>
+        <block wx:if="{{type.key === 'medication' || type.key === 'supplement'}}">
+          <view class="research-field"><text class="research-label">剂量（选填）</text><input class="research-input" type="digit" value="{{dose}}" data-field="dose" bindinput="input" bindfocus="clearSaveNotice" disabled="{{saving}}" /></view>
+          <view class="research-field"><text class="research-label">剂量单位（填写剂量时必填，如 mg、片）</text><input class="research-input" value="{{doseUnit}}" data-field="doseUnit" bindinput="input" bindfocus="clearSaveNotice" disabled="{{saving}}" /></view>
+          <text class="research-note">仅记录实际用量，不提供用药建议。</text>
+        </block>
+      </block>
+      <view class="research-field"><text class="research-label">备注（选填）</text><textarea class="research-input research-textarea" placeholder="补充说明" value="{{notes}}" data-field="notes" bindinput="input" bindfocus="clearSaveNotice" disabled="{{saving}}" maxlength="2000" /></view>
+    </block>
+    <text wx:if="{{saveError}}" class="research-copy research-error">{{saveError}}</text>
+    <text wx:if="{{saveMessage}}" class="research-state">{{saveMessage}}</text>
+    <button class="research-button primary" bindtap="save" disabled="{{saving || conflict}}">{{saving ? '正在保存…' : supersedesId ? '保存修正' : '保存记录'}}</button>
+    <button class="research-button" wx:if="{{supersedesId || conflict}}" bindtap="newRecord" disabled="{{saving}}">改为添加新记录</button>
+    <text wx:if="{{researchMessage}}" class="research-note">{{researchMessage}}</text>
+    <button wx:if="{{researchMessage}}" class="research-button" bindtap="refreshResearch">刷新整理状态</button>
+  </view>
+  <view class="research-card">
+    <view class="research-heading-row">
+      <text class="research-title">历史记录</text>
+      <button class="research-compact" bindtap="refreshRecords" disabled="{{loading}}">{{loading ? '正在读取…' : '刷新记录'}}</button>
+    </view>
+    <text class="research-note">默认显示近 30 天的有效记录</text>
+    <view class="research-row"><picker mode="date" value="{{start}}" end="{{maxDay}}" bindchange="selectStart"><view>{{start}} 起</view></picker><picker mode="date" value="{{end}}" end="{{maxDay}}" bindchange="selectEnd"><view>{{end}} 止</view></picker></view>
+    <text wx:if="{{listError}}" class="research-copy research-error">{{listError}}</text>
+    <block wx:if="{{loading && !records.length}}"><view class="research-skeleton vm-shimmer" wx:for="{{[1,2,3]}}" wx:key="*this" aria-hidden="true"></view></block>
+    <text wx:if="{{!records.length && !loading && !listError}}" class="research-empty">这个时间段暂无健康记录</text>
+    <view class="journal-record" wx:for="{{records}}" wx:key="id">
+      <text class="research-title">{{item.title}}</text><text class="research-note">{{item.time}}</text>
+      <text class="research-copy">{{item.summary}}</text><text wx:if="{{item.notes}}" class="research-note">{{item.notes}}</text>
+      <button wx:if="{{item.editable}}" class="research-button" data-id="{{item.id}}" bindtap="editRecord" disabled="{{saving}}">修正记录</button>
+    </view>
+    <button wx:if="{{nextOffset !== null}}" class="research-button" bindtap="loadMore" disabled="{{loading}}">加载更多</button>
+  </view>
+</view>

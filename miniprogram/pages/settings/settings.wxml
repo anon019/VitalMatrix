@@ -3,6 +3,7 @@
   <!-- 页面标题 -->
   <view class="page-header">
     <text class="page-title">设置</text>
+    <text class="version-badge">{{channelLabel}} v{{appVersion}}</text>
     <text class="page-subtitle">个人数据与训练配置</text>
   </view>
 
@@ -10,18 +11,23 @@
     <view class="auth-recovery-icon">↻</view>
     <text class="auth-recovery-title">设置数据暂时无法连接</text>
     <text class="auth-recovery-copy">{{authError}}</text>
-    <button class="auth-recovery-button" bindtap="retryAuthentication">重试</button>
+    <button class="auth-recovery-button" bindtap="retryAuthentication" loading="{{authRetrying}}" disabled="{{authRetrying}}">{{authRetrying ? '连接中' : '重新连接'}}</button>
+  </view>
+
+  <view class="refresh-notice" wx:if="{{loadError && !authError}}">
+    <text>{{loadError}}</text>
+    <button bindtap="retryLoad">重试</button>
   </view>
 
   <!-- 加载状态 -->
   <view class="loading" wx:if="{{loading && !authError}}">
-    <view class="settings-skeleton skeleton-heading"></view>
-    <view class="settings-skeleton skeleton-card"></view>
-    <view class="settings-skeleton skeleton-card short"></view>
+    <view class="settings-skeleton vm-shimmer skeleton-heading"></view>
+    <view class="settings-skeleton vm-shimmer skeleton-card"></view>
+    <view class="settings-skeleton vm-shimmer skeleton-card short"></view>
   </view>
 
   <!-- 内容区域 -->
-  <view wx:elif="{{!authError}}">
+  <view wx:elif="{{!authError && (!loadError || hasContent)}}">
     <!-- 后端用户资料 -->
     <view class="card profile-card">
       <view class="profile-heading">
@@ -39,15 +45,15 @@
       </view>
 
       <view wx:else class="profile-form">
-        <picker mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGenderChange">
+        <picker disabled="{{savingProfile}}" mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGenderChange">
           <view class="form-row"><text>性别</text><text class="form-value">{{profileGender || '请选择'}}</text></view>
         </picker>
-        <picker mode="date" fields="month" value="{{profileBirthDate}}" end="{{maxBirthDate}}" bindchange="onBirthDateChange">
+        <picker disabled="{{savingProfile}}" mode="date" fields="month" value="{{profileBirthDate}}" end="{{maxBirthDate}}" bindchange="onBirthDateChange">
           <view class="form-row"><text>出生年月</text><text class="form-value">{{profileBirthDate || '请选择'}}</text></view>
         </picker>
         <view class="form-row">
           <text>体重</text>
-          <view class="weight-input-wrap"><input class="weight-input" type="digit" value="{{profileWeight}}" bindinput="onWeightInput" placeholder="请输入" /><text>kg</text></view>
+          <view class="weight-input-wrap"><input class="weight-input" disabled="{{savingProfile}}" type="digit" value="{{profileWeight}}" bindinput="onWeightInput" placeholder="请输入" /><text>kg</text></view>
         </view>
         <view class="profile-actions">
           <button class="profile-cancel" bindtap="cancelProfileEdit" disabled="{{savingProfile}}">取消</button>
@@ -56,61 +62,31 @@
       </view>
     </view>
 
-    <!-- 降脂目标卡片 -->
+    <!-- 阅读与编辑共用同一份用户资料 -->
     <view class="card goal-card">
-      <view class="card-header goal-card-header">
-        <view>
-          <text class="card-title">我的健康目标</text>
-          <text class="goal-sync-note">已同步至 AI 与营养分析</text>
+      <block wx:if="{{!editingGoal}}">
+        <view class="goal-section" wx:for="{{goalSections}}" wx:for-item="section" wx:key="title">
+          <view class="goal-heading">
+            <text class="card-title">{{section.title}}</text>
+            <button wx:if="{{index === 0}}" class="profile-edit" bindtap="startGoalEdit" aria-label="编辑健康目标与训练方案">编辑</button>
+          </view>
+          <text wx:if="{{!section.rows.length}}" class="goal-empty">未填写</text>
+          <view wx:for="{{section.rows}}" wx:for-item="row" wx:key="id" class="goal-line {{row.heading ? 'goal-subheading' : ''}}">
+            <view wx:if="{{row.bullet}}" class="goal-bullet"></view>
+            <text class="goal-copy"><text wx:for="{{row.parts}}" wx:for-item="part" wx:key="id" class="{{part.strong ? 'goal-emphasis' : ''}}">{{part.text}}</text></text>
+          </view>
         </view>
-        <button wx:if="{{!editingGoal}}" class="profile-edit" bindtap="startGoalEdit">编辑</button>
-      </view>
-
-      <view wx:if="{{!editingGoal}}" class="goal-highlight">
-        <text class="goal-main">{{healthGoal}}</text>
-        <text class="goal-method">{{trainingPlan}}</text>
-      </view>
+      </block>
 
       <view wx:else class="goal-form">
         <text class="goal-field-label">健康目标</text>
-        <textarea class="goal-textarea" value="{{goalDraft}}" bindinput="onGoalInput" maxlength="120" placeholder="例如：降脂并改善胆固醇水平"></textarea>
+        <textarea class="goal-textarea" value="{{goalDraft}}" bindinput="onGoalInput" maxlength="500" disabled="{{savingGoal}}" placeholder="填写健康目标，可分行记录"></textarea>
         <text class="goal-field-label">训练方案</text>
-        <textarea class="goal-textarea" value="{{planDraft}}" bindinput="onPlanInput" maxlength="160" placeholder="例如：Zone2 为主，每周 4–5 天"></textarea>
-        <view class="profile-actions goal-actions">
+        <textarea class="goal-textarea" value="{{planDraft}}" bindinput="onPlanInput" maxlength="1000" disabled="{{savingGoal}}" placeholder="填写训练内容、频率和时长"></textarea>
+        <view class="profile-actions">
           <button class="profile-cancel" bindtap="cancelGoalEdit" disabled="{{savingGoal}}">取消</button>
           <button class="profile-save" bindtap="saveGoalSettings" disabled="{{savingGoal}}">{{savingGoal ? '同步中…' : '保存并同步'}}</button>
         </view>
-      </view>
-
-      <view class="divider"></view>
-
-      <view class="training-plan-section">
-        <text class="section-subtitle">训练方案</text>
-        <view class="plan-box">
-          <view class="plan-item">
-            <text class="plan-icon">Z2</text>
-            <view class="plan-content">
-              <text class="plan-label">Zone2 低强度有氧</text>
-              <text class="plan-value">55 <text class="plan-unit">分钟</text></text>
-              <text class="plan-desc text-small text-muted">脂肪燃烧最佳区间</text>
-            </view>
-          </view>
-          <view class="plan-item">
-            <text class="plan-icon">HI</text>
-            <view class="plan-content">
-              <text class="plan-label">Zone4-5 高强度刺激</text>
-              <text class="plan-value">1-2 <text class="plan-unit">分钟</text></text>
-              <text class="plan-desc text-small text-muted">提升心肺功能，控制在5分钟内</text>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <view class="goal-tips">
-        <text class="tip-icon">TIP</text>
-        <text class="tip-text text-small">
-          目标：每周4-5天训练，累计Zone2 200-300分钟，高强度&lt;30分钟
-        </text>
       </view>
     </view>
 
@@ -155,17 +131,32 @@
       </view>
     </view>
 
-    <!-- Polar授权卡片 -->
     <view class="card">
-      <view class="card-title">Polar 授权</view>
+      <view class="card-title">个人健康数据</view>
+      <view class="management-action" bindtap="openDataSources" role="button"><view><text class="management-action-title">数据来源</text><text class="management-action-copy">Oura / Polar 连接与最后同步</text></view><text class="management-arrow">›</text></view>
+      <view class="management-action" bindtap="openDataQuality" role="button"><view><text class="management-action-title">数据质量</text><text class="management-action-copy">记录覆盖、缺口与整理状态</text></view><text class="management-arrow">›</text></view>
+      <view class="management-action" bindtap="openHealthJournal" role="button"><view><text class="management-action-title">健康记录</text><text class="management-action-copy">测量、用药、症状与生活事件</text></view><text class="management-arrow">›</text></view>
+    </view>
 
-      <view wx:if="{{polarAuth}}">
+    <!-- Polar授权卡片 -->
+    <view class="card" id="polar-card">
+      <view class="goal-heading">
+        <view class="card-title">Polar 连接</view>
+        <button class="profile-edit" bindtap="checkPolar" disabled="{{polarLoading}}">{{polarLoading ? '检查中…' : '检查连接'}}</button>
+      </view>
+      <view wx:if="{{polarRecord}}" class="status-subtitle">
+        {{polarRecord.active ? '已保存授权' : '没有有效授权记录'}}{{polarRecord.lastSync ? ' · 上次同步 ' + polarRecord.lastSync : ''}}
+      </view>
+      <view wx:if="{{polarLoading}}" class="status-subtitle">正在检查连接…</view>
+      <view wx:elif="{{polarDeferred}}" class="status-subtitle">尚未检查实时连接</view>
+      <view wx:elif="{{polarUnavailable}}" class="status-subtitle">暂时无法确认连接，请稍后重试</view>
+      <view wx:elif="{{polarAuth}}">
         <view class="auth-status">
           <text class="status-icon status-ok">ON</text>
           <view class="status-text">
-            <text class="status-title">已授权</text>
-            <text class="status-subtitle text-muted text-small">
-              上次同步: {{polarAuth.last_sync_time || '从未'}}
+            <text class="status-title">已连接（实时检查）</text>
+            <text wx:if="{{polarAuth.last_sync_time}}" class="status-subtitle text-muted text-small">
+              上次同步 {{polarAuth.last_sync_time}}
             </text>
           </view>
         </view>
@@ -181,9 +172,9 @@
         <view class="auth-status">
           <text class="status-icon status-off">OFF</text>
           <view class="status-text">
-            <text class="status-title">未授权</text>
+            <text class="status-title">连接未通过</text>
             <text class="status-subtitle text-muted text-small">
-              小程序内暂不支持直接授权
+              请检查 Polar 授权或下拉刷新
             </text>
           </view>
         </view>
@@ -258,6 +249,13 @@
     <view class="card management-card">
       <view class="card-title">数据管理</view>
       <text class="card-caption">管理本机缓存与手动数据刷新</text>
+      <view class="management-action">
+        <view>
+          <text class="management-action-title">缓存最近三张饮食小图</text>
+          <text class="management-action-copy">当天再次打开时先显示本机小图。关闭或重新登录即清除，隔天打开时清理。</text>
+        </view>
+        <switch aria-label="缓存最近三张饮食小图" color="#247658" checked="{{localMealPreviews}}" bindchange="toggleMealPreviews" />
+      </view>
 
       <view class="management-action" bindtap="clearCache" hover-class="settings-action-pressed" role="button">
         <view><text class="management-action-title">清除本地缓存</text><text class="management-action-copy">移除本机临时数据，不会删除云端记录</text></view><text class="management-arrow">›</text>
@@ -287,8 +285,8 @@
       <view class="divider"></view>
 
       <view class="info-item">
-        <text class="info-label">服务状态</text>
-        <text class="info-value service-status">已连接</text>
+        <text class="info-label">Polar 连接</text>
+        <text class="info-value service-status {{polarLoading || polarDeferred || polarUnavailable || !polarAuth ? 'is-muted' : ''}}">{{polarLoading ? '检查中…' : polarDeferred ? '待检查' : polarUnavailable ? '暂时无法确认' : polarAuth ? '已连接' : '未连接'}}</text>
       </view>
     </view>
 

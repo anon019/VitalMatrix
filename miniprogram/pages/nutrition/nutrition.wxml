@@ -1,41 +1,30 @@
 <!-- pages/nutrition/nutrition.wxml -->
 <!-- 设计概念：自然餐桌 Natural Table -->
 <view class="page-container">
-  <!-- 装饰背景元素 -->
-  <view class="bg-decoration">
-    <view class="bg-circle circle-1"></view>
-    <view class="bg-circle circle-2"></view>
-    <view class="bg-circle circle-3"></view>
-  </view>
-
   <view class="auth-recovery nutrition-auth-recovery" wx:if="{{authError}}">
     <view class="auth-recovery-icon">↻</view>
     <text class="auth-recovery-title">饮食数据暂时无法连接</text>
     <text class="auth-recovery-copy">{{authError}}</text>
-    <button class="auth-recovery-button" bindtap="retryAuthentication">重试</button>
+    <button class="auth-recovery-button" bindtap="retryAuthentication" loading="{{authRetrying}}" disabled="{{authRetrying}}">{{authRetrying ? '连接中' : '重新连接'}}</button>
   </view>
 
-  <!-- 加载状态 -->
-  <view hidden="{{!loading || authError}}" class="loading-container">
-    <view class="loading-bowl">
-      <view class="bowl-body"></view>
-      <view class="steam steam-1"></view>
-      <view class="steam steam-2"></view>
-      <view class="steam steam-3"></view>
-    </view>
-    <text class="loading-text">正在准备...</text>
+  <!-- 骨架屏加载状态 -->
+  <view wx:if="{{!ready && !authError}}" class="nutrition-skeleton-wrap">
+    <view class="nut-sk-card nut-sk-upload"></view>
+    <view class="nut-sk-card nut-sk-summary"></view>
+    <view class="nut-sk-card nut-sk-meal" wx:for="{{[1,2,3]}}" wx:key="index"></view>
   </view>
 
-  <view hidden="{{loading || authError}}" class="content">
-    <view wx:if="{{loadError}}" class="auth-recovery">
-      <text class="auth-recovery-copy">{{loadError}}</text>
-      <button class="auth-recovery-button" bindtap="retryLoadData">重试加载</button>
+  <view wx:elif="{{!authError}}" class="content">
+    <view wx:if="{{loadError}}" class="refresh-notice">
+      <text>{{loadError}}</text>
+      <button bindtap="retryLoadData">重试</button>
     </view>
     <!-- 页面标题区 -->
     <view class="page-header">
       <view class="header-main">
         <text class="page-title">饮食记录</text>
-        <text class="page-subtitle">记录每一餐，关爱每一天</text>
+        <text class="page-subtitle">选择餐次，记录本餐摄入</text>
       </view>
       <view class="header-date">
         <text class="date-day">{{currentDay}}</text>
@@ -47,7 +36,8 @@
     <view class="upload-card">
       <view class="upload-header">
         <text class="upload-title">记录这一餐</text>
-        <text class="coverage-chip">近7天记录 {{recordedDays}} / {{expectedDays}} 天</text>
+        <text class="coverage-chip" wx:if="{{coverageReady}}">近7天记录 {{recordedDays}} / {{expectedDays}} 天</text>
+        <text class="coverage-chip" wx:elif="{{loading}}">正在读取记录…</text>
       </view>
 
       <!-- 餐次选择 - 胶囊式设计 -->
@@ -74,22 +64,16 @@
         </view>
       </view>
 
-      <!-- 拍照按钮 -->
+      <!-- 拍照和相册共用入口 -->
       <button class="capture-btn {{submittingPhoto ? 'is-busy' : ''}}" bindtap="takePhoto" disabled="{{submittingPhoto}}">
-        <view class="btn-icon-wrap">
-          <text class="btn-icon">📷</text>
-        </view>
-        <text class="btn-text">{{submittingPhoto ? '正在处理' : '拍照记录'}}</text>
-        <view class="btn-arrow">→</view>
+        <text class="btn-icon" aria-hidden="true">📷</text>
+        <text>{{submittingPhoto ? uploadStatusText : '拍照或选择照片'}}</text>
       </button>
-      <view class="capture-helper">
-        <view class="capture-helper-dot"></view>
-        <text>识别完成后立即展示本餐结果，饮食建议随后补全</text>
-      </view>
     </view>
 
     <!-- 今日营养概览 -->
-    <view wx:if="{{todaySummary}}" class="summary-section">
+    <view wx:if="{{loading && !summaryReady}}" class="nut-sk-card nut-sk-summary"></view>
+    <view wx:elif="{{todaySummary}}" class="summary-section">
       <view class="section-header">
         <view>
           <text class="section-title">今日营养</text>
@@ -156,12 +140,16 @@
 
     <!-- 餐食记录列表 -->
     <view class="meals-section">
-      <view class="section-header">
+      <view class="section-header" bindlongpress="showMealTiming">
         <text class="section-title">最近记录</text>
+        <text class="list-state" wx:if="{{showingRecent || (listLoading && mealsReady)}}">{{listLoading ? '正在更新' : '上次记录'}}</text>
       </view>
 
       <!-- 空状态 -->
-      <view wx:if="{{meals.length === 0}}" class="empty-state">
+      <block wx:if="{{!mealsReady}}">
+        <view wx:if="{{loading}}" class="nut-sk-card nut-sk-meal"></view>
+      </block>
+      <view wx:elif="{{meals.length === 0}}" class="empty-state">
         <view class="empty-illustration">
           <text class="empty-plate">🍽️</text>
           <view class="empty-sparkle sparkle-1">✨</view>
@@ -174,30 +162,40 @@
       <!-- 餐食列表 -->
       <view wx:else class="meals-list">
         <view wx:for="{{meals}}" wx:key="id"
-              class="meal-card anim-slide-up"
-              style="animation-delay: {{index * 60}}ms;"
+              class="meal-card" id="meal-card-{{index}}"
               data-meal-id="{{item.id}}" bindtap="viewMealDetail"
               hover-class="meal-card-pressed" hover-stay-time="80"
-              role="button" aria-label="查看{{item.meal_type_label}}详情">
+              role="button" aria-label="查看{{item.meal_type_label}}{{item.snackTitle || ''}}详情">
 
           <!-- 餐食图片 -->
           <view class="meal-image-wrap">
-            <image wx:if="{{item.thumbnail_path}}" class="meal-image" src="{{item.thumbnail_path}}" mode="aspectFill" lazy-load="true" data-meal-id="{{item.id}}" binderror="onMealImageError" />
+            <image wx:if="{{item.thumbnail_path}}" class="meal-image" src="{{item.thumbnail_path}}" mode="aspectFill" lazy-load="{{index >= 3}}" data-meal-id="{{item.id}}" data-rank="{{index}}" bindload="onMealImageLoad" binderror="onMealImageError" />
+            <view wx:elif="{{item.snackIcon === 'pair'}}" class="meal-image snack-pair" aria-hidden="true">
+              <view class="snack-shaker"></view>
+              <view class="snack-scoop"></view>
+            </view>
+            <view wx:elif="{{item.snackIcon}}" class="meal-image snack-{{item.snackIcon}}" aria-hidden="true"></view>
             <view wx:elif="{{item.image_unavailable}}" class="meal-image meal-image-placeholder image-unavailable">
-              <text>历史图片不可用</text>
+              <text>图片暂不可用</text>
             </view>
             <view wx:else class="meal-image meal-image-placeholder">🍽️</view>
-            <view class="meal-type-tag">{{item.meal_type_label}}</view>
+            <view wx:if="{{!item.snackIcon}}" class="meal-type-tag">{{item.meal_type_label}}</view>
           </view>
 
           <!-- 餐食信息 -->
           <view class="meal-content">
             <view class="meal-top-row">
+              <text wx:if="{{item.snackIcon}}" class="meal-supplement">加餐 · {{item.snackTitle}}</text>
               <text class="meal-time">{{item.meal_time_formatted}}</text>
             </view>
 
             <!-- 营养数据 -->
-            <view class="meal-nutrition-row">
+            <text wx:if="{{item.analysis_status === 'failed'}}" class="list-state">识别未完成，点开查看</text>
+            <view wx:elif="{{item.analysis_status === 'processing'}}" class="list-state processing-badge">
+              <view class="processing-dot" aria-hidden="true"></view>
+              <text>{{item.preview_kcal ? '初估 ' + item.preview_kcal + ' kcal · 正在分析' : '照片已保存 · 正在识别'}}</text>
+            </view>
+            <view wx:else class="meal-nutrition-row">
               <view class="nutrition-pill calories-pill">
                 <text class="pill-value">{{item.total_calories}}</text>
                 <text class="pill-unit">kcal</text>
@@ -226,23 +224,7 @@
           </view>
         </view>
       </view>
-    </view>
-  </view>
-
-  <!-- 图片选择、压缩和上传阶段；上传成功后立即关闭 -->
-  <view wx:if="{{submittingPhoto}}" class="analyzing-overlay">
-    <view class="analyzing-modal">
-      <view class="analyzing-animation">
-        <view class="scan-ring"></view>
-        <text class="scan-icon">🔍</text>
-      </view>
-      <text class="analyzing-title">{{uploadStatusText}}</text>
-      <text class="analyzing-subtitle">识图完成后会立即展示本餐核心分析</text>
-      <view class="progress-dots">
-        <view class="dot"></view>
-        <view class="dot"></view>
-        <view class="dot"></view>
-      </view>
+      <view class="more-meals" wx:if="{{hasMore && mealsReady && !listLoading}}" bindtap="loadMoreMeals">{{loadingMore ? '正在加载…' : '查看更多记录'}}</view>
     </view>
   </view>
 </view>

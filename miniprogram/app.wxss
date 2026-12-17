@@ -1,6 +1,6 @@
 /**app.wxss**/
 page {
-  background-color: #F5F5F5;
+  background-color: #EEF3F1;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --vm-brand: #2E7D32;
   --vm-brand-deep: #185A35;
@@ -210,4 +210,46 @@ page {
 
 .auth-recovery-button::after {
   border: 0;
+}
+
+.refresh-notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 22rpx;
+  margin: 12rpx 0 20rpx;
+  border-radius: 18rpx;
+  background: #FFF4DC;
+  color: #73491A;
+  font-size: 25rpx;
+}
+.refresh-notice button {
+  flex: none;
+  margin: 0 0 0 16rpx;
+  padding: 0 22rpx;
+  font-size: 25rpx;
+  line-height: 64rpx;
+  border-radius: 32rpx;
+  background: #FFF;
+  color: #185A35;
+}
+
+.vm-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.vm-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 25%, rgba(255,255,255,0.52) 50%, transparent 75%);
+  animation: vm-sweep 1.65s ease-in-out infinite;
+}
+@keyframes vm-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vm-shimmer::after { display: none; animation: none; }
 }

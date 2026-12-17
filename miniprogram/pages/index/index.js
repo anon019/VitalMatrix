@@ -1,11 +1,59 @@
+const { updateView, lightHaptic, loadWithSnapshot } = require('../../utils/view-state.js')
+const { primeRecentMeals } = require('../../utils/meal-feed.js')
 // pages/index/index.js
-const { getTodayTraining, getWeeklyTraining, getTrainingHistory, getOuraSleepGrouped, getOuraReadiness, getOuraActivity, getOuraSpo2, getOuraStress, getOuraHeartrateDetail, getDashboard, getTodayRecommendation } = require('../../utils/request.js')
-const { formatLocalDate } = require('../../utils/date.js')
-const { showPageAuthFailure, loadPageAfterAuthentication, retryPageAuthentication } = require('../../utils/page-auth.js')
+const { getResearchDays, openResearch } = require('../../utils/research.js')
+const { dayView } = require('../../utils/research-view.js')
+const { getResearchClock, formatLocalDate, getMonday, parseSafeDate } = require('../../utils/date.js')
+const { writeSnapshot } = require('../../utils/swr-cache.js')
+const {
+  getDashboardTodayBundle,
+  getTodayTraining,
+  getWeeklyTraining,
+  getTrainingHistory,
+  getOuraSleepGrouped,
+  getOuraReadiness,
+  getOuraActivity,
+  getOuraSpo2,
+  getOuraStress,
+  getOuraHeartrateDetail,
+  legacyFallback,
+  getDashboard,
+  getTodayRecommendation
+} = require('../../utils/request.js')
+const { showPageAuthFailure, retryPageAuthentication, resumePage, needsRefresh, loadView } = require('../../utils/page-auth.js')
+
+const INDEX_SNAPSHOT_KEY = 'index:today'
 
 Page({
+  async loadResearchPreview() {
+    const version = this._researchPreviewVersion = (this._researchPreviewVersion || 0) + 1
+    const day = getResearchClock().day
+    try {
+      const result = await getResearchDays(day, day, { qualityOnly: true })
+      if (!this._isActive || !this._previewVisible || version !== this._researchPreviewVersion) return
+      updateView(this, { researchPreview: this.researchPreviewText(result, day) })
+    } catch (error) {
+      if (this._isActive && this._previewVisible && version === this._researchPreviewVersion) this.setData({ researchPreview: '整理状态暂不可用，点击重试查看' })
+    }
+  },
+  researchPreviewText(result, day = getResearchClock().day) {
+    const record = result?.days?.find(item => (item.day || item.date) === day)
+    const view = record ? dayView(record) : null
+    const text = !view ? '今日尚无整理结果，查看数据覆盖'
+      : view.status !== '已整理' ? `今日${view.status}，点击查看详情`
+        : view.missing ? `今日缺少${view.missing}` : view.partial ? '今天尚未完成，查看近期覆盖' : '今日数据已整理，查看近期覆盖'
+    this._previewTime = Date.now()
+    return text
+  },
+  onHide() { this._visible = false; this._previewVisible = false; this._researchPreviewVersion = (this._researchPreviewVersion || 0) + 1 },
+  openDataSources() { openResearch('data-sources') },
+  openDataQuality() { openResearch('data-quality') },
+  openHealthJournal() { openResearch('health-journal') },
   data: {
+    researchPreview: '正在读取今日整理状态…',
     loading: true,
+    loadError: '',
+    hasContent: false,
     healthLoading: true,
     authError: '',
     todayDate: '',
@@ -16,7 +64,6 @@ Page({
     greeting: '早上好',
     healthSummary: '',  // 健康状态一句话总结
     nutritionToday: null,
-    nutritionYesterday: null,
     todayAiActions: [],
     aiIsStale: false,
     aiSourceDate: '',
@@ -85,6 +132,11 @@ Page({
     // 名词解释弹窗
     showGlossaryModal: false,
 
+    // Canvas 2D 雷达图数据（按需传给 radar-chart 组件）
+    sleepRadarItems: [],
+    readinessRadarItems: [],
+    activityRadarItems: [],
+
     // 卡片展开状态
     expandedCards: {
       training: false,
@@ -96,35 +148,54 @@ Page({
   },
 
   onLoad() {
-    console.log('今日页面加载')
     this._isActive = true
     this._hasShownOnce = false
-    this.setDates()
+    return loadWithSnapshot(this, INDEX_SNAPSHOT_KEY, snapshot => {
+      this.setDates(snapshot ? {
+        ...this.visibleDashboard(snapshot), fromSnapshot: true, hasContent: true,
+        loading: false, healthLoading: false
+      } : {})
+    }, loginAt => this.loadDashboardAndMeals(loginAt), { failureState: { healthLoading: false } })
+  },
 
-    loadPageAfterAuthentication(
-      this,
-      () => this.loadData({ silent: true }),
-      { failureState: { healthLoading: false } }
-    )
+  loadDashboardAndMeals(loginAt) {
+    const loading = this.loadData({ silent: true })
+    // 先发首页请求。即使首次打开且首页超时，也能独立准备最近一页饮食。
+    if (this._isActive && this._previewVisible && loginAt) {
+      const app = getApp()
+      if (app.scheduleRecentMeals) app.scheduleRecentMeals(loginAt)
+      else primeRecentMeals(loginAt)
+    }
+    return loading
   },
 
   onUnload() {
     this._isActive = false
+    this._previewVisible = false
   },
 
   onShow() {
+    this._visible = true
+    this._previewVisible = true
     if (!this._hasShownOnce) {
       this._hasShownOnce = true
       return
     }
 
+    const app = getApp()
+    if (!app.globalData.isLoggedIn) return
+
     // 每次显示页面时，检查是否需要刷新
+    if (this.onLoginSuccess()) return
+    const hour = new Date().getHours()
+    if (hour !== this._greetingHour) updateView(this, { greeting: this.greetingForHour(hour) })
     const lastRefresh = wx.getStorageSync('lastRefreshTime')
     const now = Date.now()
 
-    const app = getApp()
-    if (app.globalData.isLoggedIn && (!lastRefresh || now - lastRefresh > 10 * 60 * 1000)) {
-      this.loadData({ silent: true })
+    if (!lastRefresh || needsRefresh(this) || this.data.loadError || this.data.todayDateISO !== formatLocalDate() || now - lastRefresh > 10 * 60 * 1000) {
+      this.loadDashboardAndMeals(this._viewLoginAt)
+    } else if (now - (this._previewTime || 0) > 60000) {
+      this.loadResearchPreview()
     }
   },
 
@@ -132,9 +203,15 @@ Page({
    * 登录成功回调（由 app.js 调用）
    */
   onLoginSuccess() {
-    console.log('收到登录成功通知，重新加载数据')
-    if (this._isActive) this.setData({ authError: '' })
-    this.loadData({ silent: true })
+    if (!resumePage(this)) return false
+    this.loadDashboardAndMeals(this._viewLoginAt)
+    return true
+  },
+
+  resetSessionState() {
+    this._cardDetails = null
+    this._researchPreviewVersion = (this._researchPreviewVersion || 0) + 1
+    this._previewTime = 0
   },
 
   onAuthFailure(error) {
@@ -144,7 +221,7 @@ Page({
   retryAuthentication() {
     return retryPageAuthentication(
       this,
-      () => this.loadData({ silent: true }),
+      loginAt => this.loadDashboardAndMeals(loginAt),
       {
         loadingState: { healthLoading: true },
         failureState: { healthLoading: false }
@@ -152,47 +229,40 @@ Page({
     )
   },
 
-  onPullDownRefresh() {
-    // 下拉刷新时清除缓存
-    const { clearAllCache } = require('../../utils/request.js')
-    clearAllCache()
-    this.loadData({ silent: false }).then(() => {
-      wx.stopPullDownRefresh()
-    })
+  retryLoad() {
+    return this.loadData({ silent: false })
   },
 
-  /**
-   * 切换卡片展开/收起状态
-   */
+  onPullDownRefresh() {
+    if (this.data.authError) return this.retryAuthentication().finally(() => wx.stopPullDownRefresh())
+    return this.retryLoad().finally(() => wx.stopPullDownRefresh())
+  },
+
+  // 快照保留完整数据。只有已展开的卡片需要把图表和心率明细传到视图层。
+  visibleDashboard(payload) {
+    const { heartrateDetail = null, sleepRadarItems = [], readinessRadarItems = [], activityRadarItems = [], ...view } = payload
+    this._cardDetails = {
+      sleep: { sleepRadarItems, heartrateDetail },
+      readiness: { readinessRadarItems, heartrateDetail },
+      activity: { activityRadarItems }
+    }
+    for (const name of Object.keys(this._cardDetails)) {
+      if (this.data.expandedCards[name]) Object.assign(view, this._cardDetails[name])
+    }
+    return view
+  },
+
   toggleCard(e) {
     const cardName = e.currentTarget.dataset.card
     const key = `expandedCards.${cardName}`
     const isExpanding = !this.data.expandedCards[cardName]
-
-    this.setData({
-      [key]: isExpanding
-    }, () => {
-      // 展开时延迟绘制雷达图（等待canvas创建）
-      if (isExpanding) {
-        setTimeout(() => {
-          if (!this._isActive) return
-          this.drawRadarForCard(cardName)
-        }, 100)
-      }
-    })
+    lightHaptic()
+    this.setData({ [key]: isExpanding, ...(isExpanding ? this._cardDetails?.[cardName] : {}) })
   },
 
-  /**
-   * 为指定卡片绘制雷达图
-   * 注意：过滤掉 null 值的维度，避免显示异常
-   */
-  drawRadarForCard(cardName) {
-    const { sleepData, readinessData, activityData } = this.data
-
-    if (cardName === 'sleep' && sleepData) {
-      // 睡眠雷达图：优先使用 contributors，如果没有则不绘制
-      if (sleepData.contributors && Object.keys(sleepData.contributors).length > 0) {
-        const sleepRadarData = [
+  buildRadarItems(sleepData, readinessData, activityData) {
+    const sleepRadarItems = (sleepData && sleepData.contributors && Object.keys(sleepData.contributors).length > 0)
+      ? [
           { label: '深睡', value: sleepData.contributors.deep_sleep },
           { label: '时长', value: sleepData.contributors.total_sleep },
           { label: '时机', value: sleepData.contributors.timing },
@@ -200,43 +270,35 @@ Page({
           { label: '安稳度', value: sleepData.contributors.restfulness },
           { label: '效率', value: sleepData.contributors.efficiency },
           { label: 'REM', value: sleepData.contributors.rem_sleep }
-        ].filter(item => item.value != null)  // 过滤掉 null/undefined
+        ].filter(item => item.value != null)
+      : []
 
-        if (sleepRadarData.length >= 3) {
-          this.drawRadar('sleepRadar', sleepRadarData)
-        }
-      }
-    } else if (cardName === 'readiness' && readinessData) {
-      // 准备度雷达图：过滤掉 null 值的维度（如 body_temperature）
-      const readinessRadarData = [
-        { label: '活动平衡', value: readinessData.activity_balance },
-        { label: '睡眠规律', value: readinessData.sleep_regularity },
-        { label: '睡眠平衡', value: readinessData.sleep_balance },
-        { label: '静息心率', value: readinessData.resting_heart_rate },
-        { label: '恢复指数', value: readinessData.recovery_index },
-        { label: '前晚睡眠', value: readinessData.previous_night },
-        { label: '前日活动', value: readinessData.previous_day_activity },
-        { label: 'HRV平衡', value: readinessData.hrv_balance },
-        { label: '体温', value: readinessData.body_temperature }
-      ].filter(item => item.value != null)  // 过滤掉 null/undefined（如体温缺失）
+    const readinessRadarItems = readinessData
+      ? [
+          { label: '活动平衡', value: readinessData.activity_balance },
+          { label: '睡眠规律', value: readinessData.sleep_regularity },
+          { label: '睡眠平衡', value: readinessData.sleep_balance },
+          { label: '静息心率', value: readinessData.resting_heart_rate },
+          { label: '恢复指数', value: readinessData.recovery_index },
+          { label: '前晚睡眠', value: readinessData.previous_night },
+          { label: '前日活动', value: readinessData.previous_day_activity },
+          { label: 'HRV平衡', value: readinessData.hrv_balance },
+          { label: '体温', value: readinessData.body_temperature }
+        ].filter(item => item.value != null)
+      : []
 
-      if (readinessRadarData.length >= 3) {
-        this.drawRadar('readinessRadar', readinessRadarData)
-      }
-    } else if (cardName === 'activity' && activityData && activityData.contributors) {
-      const activityRadarData = [
-        { label: '保持活跃', value: activityData.contributors.stay_active },
-        { label: '每小时活动', value: activityData.contributors.move_every_hour },
-        { label: '恢复时间', value: activityData.contributors.recovery_time },
-        { label: '达成目标', value: activityData.contributors.meet_daily_targets },
-        { label: '训练频率', value: activityData.contributors.training_frequency },
-        { label: '训练量', value: activityData.contributors.training_volume }
-      ].filter(item => item.value != null)
+    const activityRadarItems = (activityData && activityData.contributors)
+      ? [
+          { label: '保持活跃', value: activityData.contributors.stay_active },
+          { label: '每小时活动', value: activityData.contributors.move_every_hour },
+          { label: '恢复时间', value: activityData.contributors.recovery_time },
+          { label: '达成目标', value: activityData.contributors.meet_daily_targets },
+          { label: '训练频率', value: activityData.contributors.training_frequency },
+          { label: '训练量', value: activityData.contributors.training_volume }
+        ].filter(item => item.value != null)
+      : []
 
-      if (activityRadarData.length >= 3) {
-        this.drawRadar('activityRadar', activityRadarData)
-      }
-    }
+    return { sleepRadarItems, readinessRadarItems, activityRadarItems }
   },
 
   /**
@@ -260,7 +322,7 @@ Page({
     // 空函数，用于阻止冒泡
   },
 
-  setDates() {
+  setDates(patch = {}) {
     const today = new Date()
     const yesterday = new Date(today)
     yesterday.setDate(yesterday.getDate() - 1)
@@ -270,47 +332,36 @@ Page({
     const todayDateStr = `${today.getMonth() + 1}月${today.getDate()}日 ${weekDays[today.getDay()]}`
     const todayDateFull = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日 ${weekDays[today.getDay()]}`
 
-    // 计算本周日期范围
-    const weekStart = new Date(today)
-    weekStart.setDate(today.getDate() - today.getDay() + 1) // 周一
+    // 计算本周日期范围（复用 date.js 的 getMonday，修复周日算出下周一的 Bug）
+    const weekStart = getMonday(today)
     const weekEnd = new Date(weekStart)
     weekEnd.setDate(weekStart.getDate() + 6) // 周日
 
-    // 根据时间设置问候语
-    const hour = today.getHours()
-    let greeting = '早上好'
-    if (hour >= 5 && hour < 9) {
-      greeting = '早上好'
-    } else if (hour >= 9 && hour < 12) {
-      greeting = '上午好'
-    } else if (hour >= 12 && hour < 14) {
-      greeting = '中午好'
-    } else if (hour >= 14 && hour < 18) {
-      greeting = '下午好'
-    } else if (hour >= 18 && hour < 22) {
-      greeting = '晚上好'
-    } else {
-      greeting = '夜深了'
-    }
-
-    this.setData({
+    const day = formatLocalDate(today)
+    updateView(this, {
       todayDate: todayDateStr,
-      todayDateFull: todayDateFull,
-      todayDateISO: this.formatDateShort(today),  // YYYY-MM-DD格式
-      greeting: greeting,
-      trainingDate: this.formatDateShort(yesterday),
-      sleepDate: this.formatDateShort(today),
-      readinessDate: this.formatDateShort(today),
-      activityDate: this.formatDateShort(today),
-      weeklyDateRange: `${this.formatDateRange(weekStart)} ~ ${this.formatDateRange(weekEnd)}`
+      todayDateFull,
+      todayDateISO: day,
+      greeting: this.greetingForHour(today.getHours()),
+      trainingDate: formatLocalDate(yesterday),
+      sleepDate: day,
+      readinessDate: day,
+      activityDate: day,
+      spo2Date: '',
+      stressDate: '',
+      weeklyDateRange: `${this.formatDateRange(weekStart)} ~ ${this.formatDateRange(weekEnd)}`,
+      ...patch
     })
   },
 
-  formatDateShort(date) {
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
+  greetingForHour(hour) {
+    this._greetingHour = hour
+    if (hour < 5 || hour >= 22) return '夜深了'
+    if (hour < 9) return '早上好'
+    if (hour < 12) return '上午好'
+    if (hour < 14) return '中午好'
+    if (hour < 18) return '下午好'
+    return '晚上好'
   },
 
   formatDateRange(date) {
@@ -335,110 +386,90 @@ Page({
    * - 第三层：增强数据（周报 + 压力 + 血氧 + 心率详情）
    */
   loadData(options = {}) {
-    if (this._loadPromise) {
-      return this._loadPromise
-    }
-
-    const loadPromise = this.performLoadData(options).finally(() => {
-      if (this._loadPromise === loadPromise) {
-        this._loadPromise = null
-      }
-    })
-
-    this._loadPromise = loadPromise
-    return loadPromise
+    return loadView(this, INDEX_SNAPSHOT_KEY, options)
   },
 
   async performLoadData(options = {}) {
-    const { silent = false } = options
-    const shouldShowLoading = !this._hasLoadedOnce || !silent
+    const { silent = false, current } = options
+    const shouldShowLoading = !this._hasLoadedOnce && !this.data.loading
 
     if (shouldShowLoading) {
-      this.setData({ loading: true, healthLoading: true })
+      this.setData({ loading: true, healthLoading: true, loadError: '' })
     }
-
-    const startTime = Date.now()
 
     try {
       const today = new Date()
       const todayStr = formatLocalDate(today)
+      if (this.data.todayDateISO !== todayStr) {
+        this._hasLoadedOnce = false
+        this.setDates()
+        updateView(this, { loading: true, healthLoading: true, hasContent: false, loadError: '', researchPreview: '正在读取今日整理状态…' })
+      }
 
-      // ========== 第一层：关键数据（首屏） ==========
-      console.log('[Performance] 第一层加载开始')
-      const [dashboardResult, todayTrainingResult, trainingHistoryResult, recommendationResult] = await Promise.all([
-        getDashboard().catch(err => {
-          console.warn('获取Dashboard数据失败:', err)
-          return null
-        }),
-        getTodayTraining().catch(err => {
-          console.warn('获取今日训练数据失败:', err)
-          return null
-        }),
-        getTrainingHistory({ days: 14 }).catch(err => {
-          console.warn('获取训练历史数据失败:', err)
-          return null
-        }),
-        getTodayRecommendation().catch(err => {
-          console.warn('获取今日 AI 行动建议失败:', err)
-          return null
-        })
-      ])
+      // 优先使用单请求聚合 BFF（1 次请求替代原 12 个并发请求，彻底避开微信 10 并发上限）
+      let dashboardResult = null
+      let todayTrainingResult = null
+      let trainingHistoryResult = null
+      let recommendationResult = null
+      let sleepResult = null
+      let readinessResult = null
+      let activityResult = null
+      let spo2Result = null
+      let weeklyResult = null
+      let stressResult = null
+      let heartrateDetailResult = null
+      let researchTodayResult = null
 
-      // 处理并显示第一层数据
+      const bundle = await getDashboardTodayBundle(!silent).catch(legacyFallback)
+      if (!current()) return
+      if (bundle) {
+        dashboardResult = bundle.dashboard || null
+        todayTrainingResult = bundle.training_today || null
+        trainingHistoryResult = bundle.training_history || null
+        recommendationResult = bundle.recommendation || null
+        sleepResult = bundle.sleep_grouped || null
+        readinessResult = bundle.readiness || null
+        activityResult = bundle.activity || null
+        spo2Result = bundle.spo2 || null
+        weeklyResult = bundle.training_weekly || null
+        stressResult = bundle.stress || null
+        heartrateDetailResult = bundle.heartrate_detail || null
+        researchTodayResult = bundle.research_today || null
+        if (bundle.nutrition_targets) {
+          const app = getApp()
+          if (app && app.globalData) app.globalData.nutritionTargets = bundle.nutrition_targets
+        }
+      } else {
+        // 兼容回退：旧版分批拉取
+        ;[dashboardResult, todayTrainingResult, trainingHistoryResult, recommendationResult] = await Promise.all([
+          getDashboard().catch(() => null),
+          getTodayTraining().catch(() => null),
+          getTrainingHistory({ days: 14 }).catch(() => null),
+          getTodayRecommendation().catch(() => null)
+        ])
+        if (!current()) return
+        ;[sleepResult, readinessResult, activityResult, spo2Result, weeklyResult, stressResult, heartrateDetailResult] = await Promise.all([
+          getOuraSleepGrouped(7).catch(() => null),
+          getOuraReadiness(7).catch(() => null),
+          getOuraActivity(7).catch(() => null),
+          getOuraSpo2(7).catch(() => null),
+          getWeeklyTraining().catch(() => null),
+          getOuraStress(7).catch(() => null),
+          getOuraHeartrateDetail(todayStr).catch(() => null)
+        ])
+        if (![dashboardResult, todayTrainingResult, trainingHistoryResult, sleepResult, readinessResult, activityResult, weeklyResult].some(Boolean)) {
+          throw new Error('今日数据暂时不可用')
+        }
+      }
+      if (!current()) return
+
+      if (formatLocalDate() !== todayStr) return this.performLoadData(options)
       const trainingData = this.processTrainingHistoryData(trainingHistoryResult, todayTrainingResult)
       let trainingDate = this.data.trainingDate
       if (trainingData && trainingData.actualDate) {
         trainingDate = trainingData.actualDate
       }
 
-      // 第一次 setData：首屏可见
-      if (!this._isActive) return
-      this.setData({
-        loading: false,
-        trainingData,
-        trainingDate,
-        nutritionToday: this.processDashboardNutrition(dashboardResult?.nutrition_today),
-        nutritionYesterday: this.processDashboardNutrition(dashboardResult?.nutrition_yesterday),
-        todayAiActions: this.buildTodayAiActions(recommendationResult),
-        aiIsStale: recommendationResult?.is_stale === true,
-        aiSourceDate: recommendationResult?.source_date || ''
-      })
-      console.log(`[Performance] 第一层完成，耗时 ${Date.now() - startTime}ms`)
-
-      // ========== 第二层：核心+增强数据 ==========
-      console.log('[Performance] 第二层加载开始')
-      const [sleepResult, readinessResult, activityResult, spo2Result, weeklyResult, stressResult, heartrateDetailResult] = await Promise.all([
-        getOuraSleepGrouped(7).catch(err => {
-          console.warn('获取睡眠数据失败:', err)
-          return null
-        }),
-        getOuraReadiness(7).catch(err => {
-          console.warn('获取准备度数据失败:', err)
-          return null
-        }),
-        getOuraActivity(7).catch(err => {
-          console.warn('获取活动数据失败:', err)
-          return null
-        }),
-        getOuraSpo2(7).catch(err => {
-          console.warn('获取血氧数据失败:', err)
-          return null
-        }),
-        getWeeklyTraining().catch(err => {
-          console.warn('获取本周训练数据失败:', err)
-          return null
-        }),
-        getOuraStress(7).catch(err => {
-          console.warn('获取压力数据失败:', err)
-          return null
-        }),
-        getOuraHeartrateDetail(todayStr).catch(err => {
-          console.warn('获取心率详情数据失败:', err)
-          return null
-        })
-      ])
-
-      // 处理所有数据
       const sleepData = this.processSleepData(sleepResult, spo2Result, dashboardResult)
       const spo2Data = this.processSpo2Data(spo2Result)
       const readinessData = this.processReadinessData(readinessResult, sleepData)
@@ -447,6 +478,7 @@ Page({
       const heartrateDetail = this.processHeartrateDetail(heartrateDetailResult, sleepResult)
       const weeklyData = this.processWeeklyData(weeklyResult, trainingHistoryResult)
       const morningCheckData = this.computeMorningCheckData(sleepData, readinessData, sleepResult, readinessResult)
+      const radarItems = this.buildRadarItems(sleepData, readinessData, activityData)
 
       const sleepDate = this.getDashboardMetricDate(dashboardResult, 'sleep_date', sleepData?.day || this.data.sleepDate)
       const spo2Date = spo2Data && spo2Data.day ? spo2Data.day : this.data.spo2Date
@@ -458,22 +490,24 @@ Page({
       const healthSummary = this.generateHealthSummary(sleepData, readinessData, activityData, trainingData)
       const alerts = this.generateAlerts(sleepData, readinessData, activityData, trainingData, stressData)
 
-      // 一次性 setData（合并原来的第二次和第三次）
-      if (!this._isActive) return
-      this.setData({
-        // 核心数据
-        sleepData,
+      const readTime = new Date()
+      const viewPayload = {
+        readAt: `${String(readTime.getHours()).padStart(2, '0')}:${String(readTime.getMinutes()).padStart(2, '0')}`,
+        trainingData,
+        trainingDate,
+        nutritionToday: this.processDashboardNutrition(dashboardResult?.nutrition_today),
+        todayAiActions: this.buildTodayAiActions(recommendationResult),
+        aiIsStale: recommendationResult?.is_stale === true || Boolean(recommendationResult?.source_date && recommendationResult.source_date !== formatLocalDate()),
+        aiSourceDate: recommendationResult?.source_date || '',
+        sleepData: sleepData ? (({ contributors, embedded_readiness, ...rest }) => rest)(sleepData) : null,
         sleepDate,
         spo2Date,
         readinessData,
         readinessDate,
-        activityData,
+        activityData: activityData ? (({ contributors, ...rest }) => rest)(activityData) : null,
         activityDate,
         readinessLevel: morningCheckData.readinessLevel,
         actionAdvice: morningCheckData.actionAdvice,
-        sleepLevel: morningCheckData.sleepLevel,
-        sleepAdvice: morningCheckData.sleepAdvice,
-        // 增强数据
         stressData,
         stressDate,
         stressDateDisplay,
@@ -482,29 +516,30 @@ Page({
         healthSummary,
         alerts,
         alertType: morningCheckData.alertType,
-        hrvAlert: morningCheckData.hrvAlert,
-        rhrAlert: morningCheckData.rhrAlert,
-        deepAlert: morningCheckData.deepAlert,
-        hrvDelta: morningCheckData.hrvDelta,
-        rhrDelta: morningCheckData.rhrDelta,
-        deepDelta: morningCheckData.deepDelta,
-        remDelta: morningCheckData.remDelta,
         morningAlert: morningCheckData.morningAlert,
+        sleepRadarItems: radarItems.sleepRadarItems,
+        readinessRadarItems: radarItems.readinessRadarItems,
+        activityRadarItems: radarItems.activityRadarItems
+      }
+
+      if (researchTodayResult) {
+        this._researchPreviewVersion = (this._researchPreviewVersion || 0) + 1
+        viewPayload.researchPreview = this.researchPreviewText(researchTodayResult)
+      }
+
+      if (!current()) return
+      updateView(this, {
+        ...this.visibleDashboard(viewPayload),
+        fromSnapshot: false,
+        hasContent: true,
+        loadError: '',
+        loading: false,
         healthLoading: false
       })
       this._hasLoadedOnce = true
-      console.log(`[Performance] 第二层完成，总耗时 ${Date.now() - startTime}ms`)
-
-      // 绘制图表（只绘制已展开的卡片的雷达图）
-      setTimeout(() => {
-        if (!this._isActive) return
-        const { expandedCards } = this.data
-        if (expandedCards.sleep || expandedCards.readiness || expandedCards.activity) {
-          this.drawRadarCharts()
-        }
-      }, 300)
-
+      writeSnapshot(INDEX_SNAPSHOT_KEY, viewPayload, this._viewLoginAt)
       wx.setStorageSync('lastRefreshTime', Date.now())
+      if (!researchTodayResult && this._previewVisible) this.loadResearchPreview()
 
       if (!silent) {
         wx.showToast({
@@ -515,27 +550,24 @@ Page({
       }
     } catch (error) {
       console.error('加载数据失败:', error)
-      if (!this._isActive) return
-      if (shouldShowLoading) {
-        this.setData({ loading: false, healthLoading: false })
-      }
-
-      if (!silent || !this._hasLoadedOnce) {
-        wx.showToast({
-          title: '加载失败，请重试',
-          icon: 'none'
-        })
-      }
+      if (!current()) return
+      updateView(this, {
+        loading: false,
+        healthLoading: false,
+        loadError: this._hasLoadedOnce ? '更新失败，已保留上次数据' : '暂时无法加载今日数据'
+      })
     }
   },
 
   processDashboardNutrition(summary) {
     if (!summary) return null
     const mealsCount = Number(summary.meals_count ?? summary.meal_count) || 0
+    const calories = summary.total_calories ?? summary.calories
+    const protein = summary.total_protein ?? summary.protein_g
     return {
       mealsCount,
-      calories: Math.round(Number(summary.total_calories ?? summary.calories) || 0),
-      protein: Number(summary.total_protein ?? summary.protein_g ?? 0).toFixed(1),
+      calories: calories == null ? '—' : Math.round(Number(calories)),
+      protein: protein == null ? '—' : Number(protein).toFixed(1),
       partialDay: summary.flags?.partial_day === true,
       scopeLabel: '已记录摄入'
     }
@@ -1031,6 +1063,7 @@ Page({
 
     // 睡眠阶段时长（只累加有效片段，与 Oura App 一致）
     let deepMin = 0
+    let hasDeepSleep = false
     let remMin = 0
     let lightMin = 0
     let awakeMin = 0
@@ -1038,7 +1071,12 @@ Page({
     if (validSegments.length > 0) {
       validSegments.forEach(segment => {
         // 分组API返回的是分钟数(deep_sleep_minutes)和秒数(deep_sleep_duration)
-        deepMin += segment.deep_sleep_minutes || (segment.deep_sleep_duration ? Math.round(segment.deep_sleep_duration / 60) : 0)
+        const deep = segment.deep_sleep_minutes ?? segment.deep_min ??
+          (segment.deep_sleep_duration != null ? Math.round(segment.deep_sleep_duration / 60) : null)
+        if (deep != null && Number.isFinite(Number(deep))) {
+          hasDeepSleep = true
+          deepMin += Number(deep)
+        }
         remMin += segment.rem_sleep_minutes || (segment.rem_sleep_duration ? Math.round(segment.rem_sleep_duration / 60) : 0)
         lightMin += segment.light_sleep_minutes || (segment.light_sleep_duration ? Math.round(segment.light_sleep_duration / 60) : 0)
         awakeMin += segment.awake_minutes || (segment.awake_time ? Math.round(segment.awake_time / 60) : 0)
@@ -1083,7 +1121,7 @@ Page({
       day: dayData.day || '--',
       // 优先使用 dashboard 的 sleep_score（Oura App 综合评分），
       // 回退到 summary_score、base_score、最长片段 score
-      score: dashboardSleepScore ?? dayData.summary_score ?? dayData.base_score ?? (mainSleep?.score || 0),
+      score: dashboardSleepScore ?? dayData.summary_score ?? dayData.base_score ?? mainSleep?.score ?? null,
       baseScore: baseScore,
       napScoreBoost: napScoreBoost > 0 ? napScoreBoost : 0,
       hasNap: hasNap,
@@ -1095,7 +1133,7 @@ Page({
       efficiencyColor: efficiencyColor,
 
       // 睡眠阶段（秒转分钟，带颜色标识和百分比）
-      deep_min: deepMin,
+      deep_min: hasDeepSleep ? deepMin : null,
       deepColor: deepColor,
       deepPercent: deepPercent,
       deepStyle: `width: ${deepPercent}%;`,
@@ -1233,7 +1271,7 @@ Page({
     } else {
       data = response
     }
-    if (!data) return null
+    if (data?.score == null) return null
 
     // 处理体温偏差显示和颜色
     let tempDevDisplay = '--'
@@ -1265,8 +1303,8 @@ Page({
     const scoreColor = score >= 85 ? 'green' : (score >= 70 ? '' : 'orange')
 
     // 恢复指数颜色 (0-100评分): ≥80好, 60-80正常, <60偏低
-    const recoveryIndex = data.recovery_index || 0
-    const recoveryColor = recoveryIndex >= 80 ? 'green' : (recoveryIndex >= 60 ? '' : 'orange')
+    const recoveryIndex = data.recovery_index ?? null
+    const recoveryColor = recoveryIndex == null ? '' : recoveryIndex >= 80 ? 'green' : (recoveryIndex >= 60 ? '' : 'orange')
 
     // 各贡献因子颜色 (0-100评分): ≥80好, 60-80正常, <60偏低
     const getContributorColor = (value) => {
@@ -1568,9 +1606,8 @@ Page({
     const hkOffset = 8 * 60
     const hkTime = new Date(now.getTime() + (hkOffset + now.getTimezoneOffset()) * 60000)
 
-    // 本周一
-    const thisWeekMonday = new Date(hkTime)
-    thisWeekMonday.setDate(hkTime.getDate() - hkTime.getDay() + 1)
+    // 本周一（用 getMonday 修复周日 getDay()===0 算出下周一的问题）
+    const thisWeekMonday = getMonday(hkTime)
     thisWeekMonday.setHours(0, 0, 0, 0)
 
     // 上周一
@@ -1585,7 +1622,8 @@ Page({
     // 过滤上一周的训练记录
     const lastWeekExercises = exercises.filter(e => {
       if (!e.start_time) return false
-      const exerciseDate = new Date(e.start_time)
+      const exerciseDate = parseSafeDate(e.start_time)
+      if (!exerciseDate) return false
       return exerciseDate >= lastWeekMonday && exerciseDate <= lastWeekSunday
     })
 
@@ -1663,7 +1701,8 @@ Page({
   formatTime(isoString) {
     if (!isoString) return '--'
     try {
-      const date = new Date(isoString)
+      const date = parseSafeDate(isoString)
+      if (!date) return '--'
       const hours = date.getHours().toString().padStart(2, '0')
       const minutes = date.getMinutes().toString().padStart(2, '0')
       return `${hours}:${minutes}`
@@ -1697,12 +1736,15 @@ Page({
       morningAlert: null
     }
 
-    if (!readinessData) return result
+    if (!readinessData || readinessData.score == null || readinessData.score === '--') {
+      result.actionAdvice = { title: '准备度待同步', desc: '暂时没有可用的准备度评分' }
+      return result
+    }
 
     const score = readinessData.score || 0
     const hrv = typeof readinessData.hrv === 'number' ? readinessData.hrv : null
     const rhr = typeof readinessData.resting_hr === 'number' ? readinessData.resting_hr : null
-    const deepMin = sleepData?.deep_min || 0
+    const deepMin = sleepData?.deep_min
     const remMin = sleepData?.rem_min || 0
     const tempDev = typeof readinessData.temperature_deviation === 'string'
       ? parseFloat(readinessData.temperature_deviation)
@@ -1766,7 +1808,7 @@ Page({
     }
 
     // 深睡眠警报：低于45分钟
-    if (deepMin < 45) {
+    if (deepMin != null && deepMin < 45) {
       result.deepAlert = true
     }
 
@@ -1804,7 +1846,7 @@ Page({
     }
 
     // 深睡眠严重不足
-    if (deepMin < 30) {
+    if (deepMin != null && deepMin < 30) {
       criticalAlerts.push({
         priority: 4,
         type: 'warning',
@@ -1938,24 +1980,24 @@ Page({
     // 睡眠评估 - 综合评分和深睡眠时长
     if (sleepData) {
       const score = sleepData.score || 0
-      const deepMin = sleepData.deep_min || 0
+      const deepMin = sleepData.deep_min
 
       // 深睡眠是睡眠质量的核心指标，优先判断
-      if (deepMin < 45) {
+      if (deepMin != null && deepMin < 45) {
         summaries.push('深睡眠严重不足')
-      } else if (deepMin < 60) {
+      } else if (deepMin != null && deepMin < 60) {
         summaries.push('深睡眠偏少')
       } else if (score >= 85) {
         summaries.push('睡眠质量优秀')
       } else if (score >= 70) {
         summaries.push('睡眠状态尚可')
-      } else {
+      } else if (sleepData.score != null) {
         summaries.push('睡眠需要关注')
       }
     }
 
     // 准备度评估 - 综合评分和恢复指数
-    if (readinessData) {
+    if (readinessData?.recovery_index != null) {
       const score = readinessData.score || 0
       const recoveryIndex = readinessData.recovery_index || 0
       const hrv = typeof readinessData.hrv === 'number' ? readinessData.hrv : 0
@@ -1990,265 +2032,7 @@ Page({
       }
     }
 
-    if (summaries.length === 0) {
-      return '数据加载中，请稍候...'
-    }
-
     return summaries.slice(0, 2).join('，')
-  },
-
-  /**
-   * 绘制核心评分圆环
-   */
-  drawScoreRings() {
-    const { sleepData, readinessData, activityData } = this.data
-
-    // 睡眠评分圆环 - 靛蓝色（夜晚、深睡眠的意象）
-    if (sleepData && sleepData.score) {
-      this.drawRing('sleepRing', sleepData.score, '#7986CB')
-    }
-
-    // 准备度评分圆环 - 琥珀金色（能量、电池的意象，高对比度）
-    if (readinessData && readinessData.score) {
-      this.drawRing('readinessRing', readinessData.score, '#FFD54F')
-    }
-
-    // 活动评分圆环 - 青绿色（运动、健康的意象）
-    if (activityData && activityData.score) {
-      this.drawRing('activityRing', activityData.score, '#4DB6AC')
-    }
-  },
-
-  /**
-   * 绘制单个圆环（大号版本）
-   * @param {string} canvasId Canvas ID
-   * @param {number} score 分数 (0-100)
-   * @param {string} color 圆环颜色
-   */
-  drawRing(canvasId, score, color) {
-    const ctx = wx.createCanvasContext(canvasId, this)
-    // 180rpx ≈ 90px
-    const centerX = 45
-    const centerY = 45
-    const radius = 38
-    const lineWidth = 8
-    const percent = Math.min(score, 100) / 100
-
-    // 清除画布
-    ctx.clearRect(0, 0, 90, 90)
-
-    // 绘制背景圆环
-    ctx.setLineWidth(lineWidth)
-    ctx.setStrokeStyle('rgba(255, 255, 255, 0.3)')
-    ctx.setLineCap('round')
-    ctx.beginPath()
-    ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI)
-    ctx.stroke()
-
-    // 绘制进度圆环（带渐变效果模拟）
-    if (percent > 0) {
-      ctx.setLineWidth(lineWidth)
-      ctx.setStrokeStyle(color)
-      ctx.setLineCap('round')
-      ctx.setShadow(0, 0, 8, color)  // 添加发光效果
-      ctx.beginPath()
-      // 从顶部开始绘制（-90度）
-      const startAngle = -Math.PI / 2
-      const endAngle = startAngle + (2 * Math.PI * percent)
-      ctx.arc(centerX, centerY, radius, startAngle, endAngle)
-      ctx.stroke()
-    }
-
-    ctx.draw()
-  },
-
-  /**
-   * 绘制雷达图
-   */
-  drawRadarCharts() {
-    const { sleepData, readinessData, activityData } = this.data
-
-    // 绘制睡眠贡献因子雷达图
-    if (sleepData && sleepData.contributors) {
-      this.drawRadar('sleepRadar', [
-        { label: '深睡', value: sleepData.contributors.deep_sleep || 0 },
-        { label: '时长', value: sleepData.contributors.total_sleep || 0 },
-        { label: '时机', value: sleepData.contributors.timing || 0 },
-        { label: '延迟', value: sleepData.contributors.latency || 0 },
-        { label: '安稳度', value: sleepData.contributors.restfulness || 0 },
-        { label: '效率', value: sleepData.contributors.efficiency || 0 },
-        { label: 'REM', value: sleepData.contributors.rem_sleep || 0 }
-      ])
-    }
-
-    // 绘制准备度贡献因子雷达图（过滤 null 值，如体温缺失）
-    if (readinessData) {
-      const readinessRadarData = [
-        { label: '活动平衡', value: readinessData.activity_balance },
-        { label: '睡眠规律', value: readinessData.sleep_regularity },
-        { label: '睡眠平衡', value: readinessData.sleep_balance },
-        { label: '静息心率', value: readinessData.resting_heart_rate },
-        { label: '恢复指数', value: readinessData.recovery_index },
-        { label: '前晚睡眠', value: readinessData.previous_night },
-        { label: '前日活动', value: readinessData.previous_day_activity },
-        { label: 'HRV平衡', value: readinessData.hrv_balance },
-        { label: '体温', value: readinessData.body_temperature }
-      ].filter(item => item.value != null)
-
-      if (readinessRadarData.length >= 3) {
-        this.drawRadar('readinessRadar', readinessRadarData)
-      }
-    }
-
-    // 绘制活动贡献因子雷达图（过滤 null 值）
-    if (activityData && activityData.contributors) {
-      const activityRadarData = [
-        { label: '保持活跃', value: activityData.contributors.stay_active },
-        { label: '每小时活动', value: activityData.contributors.move_every_hour },
-        { label: '恢复时间', value: activityData.contributors.recovery_time },
-        { label: '达成目标', value: activityData.contributors.meet_daily_targets },
-        { label: '训练频率', value: activityData.contributors.training_frequency },
-        { label: '训练量', value: activityData.contributors.training_volume }
-      ].filter(item => item.value != null)
-
-      if (activityRadarData.length >= 3) {
-        this.drawRadar('activityRadar', activityRadarData)
-      }
-    }
-  },
-
-  /**
-   * 绘制单个雷达图
-   */
-  drawRadar(canvasId, data) {
-    if (!data || data.length === 0) return
-
-    const ctx = wx.createCanvasContext(canvasId, this)
-    const centerX = 145
-    const centerY = 145
-    const radius = 85
-    const count = data.length
-    const angleStep = (2 * Math.PI) / count
-
-    // 清除画布
-    ctx.clearRect(0, 0, 290, 290)
-
-    // 绘制多层网格（白灰交替填充）- 5层更精细
-    const gridColors = [
-      'rgba(255,255,255,0.9)',
-      'rgba(245,245,245,0.7)',
-      'rgba(255,255,255,0.9)',
-      'rgba(245,245,245,0.7)',
-      'rgba(255,255,255,0.9)'
-    ]
-
-    // 从外到内绘制填充区域
-    for (let level = 5; level >= 1; level--) {
-      const levelRadius = (radius * level) / 5
-      ctx.beginPath()
-      for (let i = 0; i <= count; i++) {
-        const angle = i * angleStep - Math.PI / 2
-        const x = centerX + levelRadius * Math.cos(angle)
-        const y = centerY + levelRadius * Math.sin(angle)
-        if (i === 0) {
-          ctx.moveTo(x, y)
-        } else {
-          ctx.lineTo(x, y)
-        }
-      }
-      ctx.closePath()
-      ctx.setFillStyle(gridColors[level - 1])
-      ctx.fill()
-    }
-
-    // 绘制网格边线（只绘制最外层和中间层）
-    ctx.setStrokeStyle('rgba(200, 200, 200, 0.4)')
-    ctx.setLineWidth(0.5)
-    for (let level of [3, 5]) {
-      const levelRadius = (radius * level) / 5
-      ctx.beginPath()
-      for (let i = 0; i <= count; i++) {
-        const angle = i * angleStep - Math.PI / 2
-        const x = centerX + levelRadius * Math.cos(angle)
-        const y = centerY + levelRadius * Math.sin(angle)
-        if (i === 0) {
-          ctx.moveTo(x, y)
-        } else {
-          ctx.lineTo(x, y)
-        }
-      }
-      ctx.closePath()
-      ctx.stroke()
-    }
-
-    // 绘制轴线
-    ctx.setStrokeStyle('rgba(200, 200, 200, 0.3)')
-    for (let i = 0; i < count; i++) {
-      const angle = i * angleStep - Math.PI / 2
-      const x = centerX + radius * Math.cos(angle)
-      const y = centerY + radius * Math.sin(angle)
-      ctx.beginPath()
-      ctx.moveTo(centerX, centerY)
-      ctx.lineTo(x, y)
-      ctx.stroke()
-    }
-
-    // 绘制数据区域 - 使用Oura品牌色
-    ctx.beginPath()
-    ctx.setFillStyle('rgba(47, 74, 115, 0.2)')
-    ctx.setStrokeStyle('#2F4A73')
-    ctx.setLineWidth(2)
-
-    for (let i = 0; i <= count; i++) {
-      const index = i % count
-      const value = Math.min(data[index].value, 100) / 100
-      const angle = index * angleStep - Math.PI / 2
-      const x = centerX + radius * value * Math.cos(angle)
-      const y = centerY + radius * value * Math.sin(angle)
-      if (i === 0) {
-        ctx.moveTo(x, y)
-      } else {
-        ctx.lineTo(x, y)
-      }
-    }
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-
-    // 绘制数据点
-    ctx.setFillStyle('#2F4A73')
-    for (let i = 0; i < count; i++) {
-      const value = Math.min(data[i].value, 100) / 100
-      const angle = i * angleStep - Math.PI / 2
-      const x = centerX + radius * value * Math.cos(angle)
-      const y = centerY + radius * value * Math.sin(angle)
-      ctx.beginPath()
-      ctx.arc(x, y, 4, 0, 2 * Math.PI)
-      ctx.fill()
-    }
-
-    // 绘制维度标签和数值（合并显示，避免重叠）
-    ctx.setTextAlign('center')
-    ctx.setTextBaseline('middle')
-
-    for (let i = 0; i < count; i++) {
-      const angle = i * angleStep - Math.PI / 2
-      const labelRadius = radius + 22
-      const x = centerX + labelRadius * Math.cos(angle)
-      const y = centerY + labelRadius * Math.sin(angle)
-
-      // 绘制标签
-      ctx.setFillStyle('#666666')
-      ctx.setFontSize(10)
-      ctx.fillText(data[i].label, x, y - 6)
-
-      // 绘制数值（品牌色，加粗效果）
-      ctx.setFillStyle('#2F4A73')
-      ctx.setFontSize(12)
-      ctx.fillText(data[i].value.toString(), x, y + 7)
-    }
-
-    ctx.draw()
   },
 
   /**
@@ -2258,7 +2042,7 @@ Page({
     const alerts = []
 
     // 睡眠评分过低
-    if (sleepData && sleepData.score < 60) {
+    if (sleepData?.score != null && sleepData.score < 60) {
       alerts.push({
         type: 'warning',
         icon: '😴',
@@ -2267,7 +2051,7 @@ Page({
     }
 
     // 深睡眠不足
-    if (sleepData && sleepData.deep_min < 45) {
+    if (sleepData?.deep_min != null && sleepData.deep_min < 45) {
       alerts.push({
         type: 'warning',
         icon: '🌙',
@@ -2347,7 +2131,8 @@ Page({
     const formatTimeOnly = (isoString) => {
       if (!isoString) return '--'
       try {
-        const date = new Date(isoString)
+        const date = parseSafeDate(isoString)
+        if (!date) return '--'
         const hours = date.getHours().toString().padStart(2, '0')
         const minutes = date.getMinutes().toString().padStart(2, '0')
         return `${hours}:${minutes}`

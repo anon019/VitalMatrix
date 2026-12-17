@@ -106,7 +106,10 @@ function testHealthInsightsRenderCompletelyAndViewPayloadIsPruned() {
 
   const wxml = fs.readFileSync(path.join(projectRoot, 'pages/nutrition-detail/nutrition-detail.wxml'), 'utf8')
   const wxss = fs.readFileSync(path.join(projectRoot, 'pages/nutrition-detail/nutrition-detail.wxss'), 'utf8')
-  assert.doesNotMatch(wxml, /展开|收起|toggleInsights|insight-toggle/)
+  const insights = wxml.slice(wxml.indexOf('<!-- 健康洞察卡片 -->'), wxml.indexOf('class="card daily-progress-card'))
+  assert.ok(insights.includes('strengths') && insights.includes('weaknesses'))
+  assert.doesNotMatch(insights, /展开|收起|toggleInsights|insight-toggle/)
+  assert.doesNotMatch(wxml, /toggleInsights|insight-toggle/)
   assert.doesNotMatch(wxss, /insight-toggle/)
 }
 

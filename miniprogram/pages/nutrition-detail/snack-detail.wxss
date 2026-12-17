@@ -1,0 +1,221 @@
+@import "../../utils/snack-icons.wxss";
+
+.snack-page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 48rpx 32rpx calc(36rpx + env(safe-area-inset-bottom));
+  background: #f8f7f1;
+  color: #1d3329;
+  font-variant-numeric: tabular-nums;
+}
+
+.snack-heading, .snack-item, .snack-totals, .snack-metric {
+  display: flex;
+  align-items: center;
+}
+.snack-heading {
+  justify-content: space-between;
+  margin: 0 6rpx 24rpx;
+}
+.snack-photo {
+  width: 84rpx;
+  height: 84rpx;
+  margin-right: 20rpx;
+  border-radius: 22rpx;
+}
+.snack-title {
+  flex: 1;
+  font-size: 40rpx;
+  font-weight: 650;
+}
+.snack-time, .snack-brand {
+  color: #68736b;
+  font-size: 26rpx;
+}
+.snack-sheet {
+  background: #fff;
+  border-radius: 32rpx;
+  padding: 0 32rpx;
+  box-shadow: 0 6rpx 28rpx rgba(41, 63, 43, .05);
+}
+.snack-item {
+  padding: 38rpx 0;
+}
+.snack-item + .snack-item {
+  border-top: 1rpx solid #edf0eb;
+}
+.snack-icon {
+  flex: none;
+  width: 100rpx;
+  height: 100rpx;
+  margin-right: 24rpx;
+  border-radius: 30rpx;
+}
+.snack-food {
+  background: #edf5ed center / 76% no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg stroke='%23296a53' stroke-width='3' stroke-linecap='round'%3E%3Cpath fill='%23b8dfbf' d='M32 21C4 8 5 40 20 54Q24 57 32 54Q41 57 44 54C59 40 60 8 32 21Z'/%3E%3Cpath fill='none' d='M32 21Q32 10 25 7M35 14Q38 7 46 8'/%3E%3C/g%3E%3C/svg%3E");
+}
+.snack-product {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+  line-height: 1.45;
+}
+.snack-name, .snack-brand {
+  display: block;
+}
+.snack-name {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+.snack-brand {
+  margin-top: 5rpx;
+}
+.snack-amount {
+  margin-left: 16rpx;
+  font-weight: 650;
+  font-size: 48rpx;
+  color: #235a41;
+}
+.snack-unit {
+  font-size: 28rpx;
+  margin-left: 6rpx;
+  font-weight: 500;
+}
+.snack-approx {
+  margin-right: 8rpx;
+  font-size: 24rpx;
+  font-weight: 400;
+}
+.snack-totals {
+  flex-wrap: wrap;
+  border-top: 1rpx solid #e6ece6;
+  padding: 22rpx 0;
+  line-height: 1.9;
+  font-size: 26rpx;
+  color: #607065;
+}
+.snack-metric {
+  flex: 1 0 50%;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+.snack-metric:nth-child(odd):not(:last-child) {
+  padding-right: 32rpx;
+}
+.snack-metric:nth-child(even) {
+  padding-left: 32rpx;
+  position: relative;
+}
+.snack-metric:nth-child(even)::before {
+  position: absolute;
+  left: 0;
+  content: "";
+  height: 28rpx;
+  width: 2rpx;
+  background: #e6ece6;
+}
+.snack-value {
+  color: #263e31;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.snack-empty {
+  padding: 60rpx 0;
+  text-align: center;
+  color: #68736b;
+  font-size: 28rpx;
+}
+.snack-preview {
+  display: block;
+  color: #235a41;
+  margin: 12rpx 0 0;
+  word-break: break-all;
+}
+.snack-page .snack-retry {
+  margin: 28rpx auto 0;
+  width: 240rpx;
+  padding: 0;
+  font-size: 28rpx;
+  line-height: 88rpx;
+  color: #fff;
+  background: #235a41;
+  border-radius: 44rpx;
+}
+.snack-notes {
+  margin: 28rpx 12rpx 0;
+  padding: 0 16rpx;
+  font-size: 28rpx;
+  line-height: 1.55;
+}
+.snack-note-heading, .snack-note-line {
+  display: flex;
+  align-items: baseline;
+}
+.snack-note-heading {
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68rpx;
+}
+.snack-notes-label {
+  font-weight: 600;
+  color: #294739;
+  font-size: 30rpx;
+}
+.snack-notes .snack-original {
+  width: auto;
+  padding: 0 12rpx;
+  margin: 0 -12rpx 0 0;
+  background: transparent;
+  font-size: 25rpx;
+  line-height: 72rpx;
+  font-weight: 500;
+  color: #31634f;
+}
+.snack-original::after {
+  border: 0;
+}
+.snack-note-line {
+  margin-top: 10rpx;
+}
+.snack-note-line + .snack-note-line {
+  margin-top: 22rpx;
+}
+.snack-note-key {
+  width: 92rpx;
+  color: #63736a;
+  font-size: 26rpx;
+}
+.snack-note-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.snack-note-meta {
+  display: block;
+  margin-top: 5rpx;
+  font-size: 25rpx;
+  color: #63736a;
+}
+.snack-note-raw {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+}
+.snack-page .snack-delete {
+  width: 268rpx;
+  margin: 48rpx auto 0;
+  padding: 0;
+  background: transparent;
+  font-size: 28rpx;
+  font-weight: 400;
+  line-height: 92rpx;
+  color: #af4840;
+}
+.snack-delete::after {
+  border: 0;
+}
+.snack-page .snack-delete-pressed {
+  background: #faece7;
+}

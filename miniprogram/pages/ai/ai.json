@@ -1,5 +1,7 @@
 {
   "usingComponents": {},
   "enablePullDownRefresh": true,
-  "backgroundTextStyle": "dark"
+  "backgroundTextStyle": "dark",
+  "backgroundColor": "#EEF3F1",
+  "backgroundColorTop": "#12372B"
 }

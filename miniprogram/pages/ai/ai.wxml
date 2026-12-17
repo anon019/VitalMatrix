@@ -1,150 +1,102 @@
-<!--pages/ai/ai.wxml-->
+<template name="typing">
+  <view class="thinking-dots" aria-hidden="true"><view></view><view></view><view></view></view>
+</template>
 <view class="ai-container">
-  <!-- AI 概览 -->
   <view class="hero-section">
-    <view class="hero-grid" aria-hidden="true"></view>
-    <view class="ai-core">
-      <view class="core-center">
-        <text class="core-icon">AI</text>
-      </view>
-    </view>
-
+    <view class="ai-core">AI</view>
     <view class="hero-text">
-      <text class="hero-kicker">DAILY GUIDANCE</text>
       <text class="hero-title">AI 健康助理</text>
       <text class="hero-subtitle">{{todayDate}}</text>
     </view>
-
-    <view class="model-badge" wx:if="{{generatedTime}}">
-      <text class="badge-text">今日建议</text>
-      <text class="badge-time">{{generatedTime}}</text>
-    </view>
+    <button class="hero-refresh" wx:if="{{!authError}}" bindtap="regenerate" disabled="{{regenerating || loading}}" hover-class="pressed">
+      <text class="refresh-icon">↻</text>{{regenerating ? '生成中' : '重新生成'}}
+    </button>
   </view>
 
   <view class="auth-recovery" wx:if="{{authError}}">
     <view class="auth-recovery-icon">↻</view>
     <text class="auth-recovery-title">AI 健康数据暂时无法连接</text>
     <text class="auth-recovery-copy">{{authError}}</text>
-    <button class="auth-recovery-button" bindtap="retryAuthentication">重试</button>
+    <button class="auth-recovery-button" bindtap="retryAuthentication" loading="{{authRetrying}}" disabled="{{authRetrying}}">{{authRetrying ? '连接中' : '重新连接'}}</button>
   </view>
-
-  <!-- 加载状态 -->
-  <view class="loading-state" wx:if="{{loading && !authError}}">
-    <view class="loading-pulse">
-      <view class="loading-dot"></view>
-      <view class="loading-dot"></view>
-      <view class="loading-dot"></view>
-    </view>
-    <text class="loading-text">AI 正在分析您的健康数据...</text>
+  <view wx:elif="{{loading}}" class="content-area">
+    <view class="ai-sk-card vm-shimmer" wx:for="{{[1,2,3,4]}}" wx:key="*this"></view>
   </view>
-
-  <!-- 内容区域 -->
-  <view class="content-area" wx:elif="{{!authError}}">
-    <!-- 数据日期提示 -->
-    <view class="date-notice glass-card" wx:if="{{isStale}}">
-      <view class="notice-icon-wrap">
-        <text class="notice-icon">DATE</text>
+  <view wx:else class="content-area">
+    <view wx:if="{{regenerating}}" class="panel thinking-card" role="status" aria-live="polite">
+      <view class="thinking-title">AI 思考中<template is="typing"/></view>
+      <text>{{thinkingStage}}</text>
+    </view>
+    <view class="notice" wx:if="{{isStale}}">最近一次建议来自 {{dataDate}}</view>
+    <view class="refresh-notice" wx:if="{{loadError}}">
+      <text>{{loadError}}</text><button bindtap="retryLoad">重试</button>
+    </view>
+    <view wx:if="{{summary}}" class="summary {{regenerating ? 'vm-shimmer' : ''}}">
+      <text class="spark">✦</text>
+      <view class="summary-copy">
+        <text user-select>{{summaryPreview && !expanded.summary ? summaryPreview : summary}}</text>
+        <text wx:if="{{summaryPreview}}" class="summary-toggle" role="button" bindtap="toggleSection" data-key="summary">{{expanded.summary ? ' 收起' : ' 展开'}}</text>
       </view>
-      <text class="notice-text">最近建议 · 来源 {{dataDate}}，没有冒充今日生成</text>
+    </view>
+    <view class="metadata" wx:if="{{dataCompleteness.length || generatedTime}}">
+      <button class="data-pill" wx:if="{{dataCompleteness.length}}" bindtap="toggleCompleteness" hover-class="pressed" aria-expanded="{{completenessOpen}}">
+        基于 {{availableCount}}/6 项{{isStale ? '' : '今日'}}数据 {{completenessOpen ? '▴' : '▾'}}
+      </button>
+      <text wx:if="{{generatedTime}}" class="generated">{{generatedTime}} 生成</text>
+    </view>
+    <view class="panel completeness-list" wx:if="{{completenessOpen && dataCompleteness.length}}">
+      <view class="completeness-item {{item.available ? 'available' : ''}}" wx:for="{{dataCompleteness}}" wx:key="label">
+        <text>{{item.label}}</text><text>{{item.value}}</text>
+      </view>
     </view>
 
-    <view class="glass-card completeness-card" wx:if="{{dataCompleteness.length}}">
-      <view class="completeness-head">
-        <text class="completeness-title">本次数据完整度</text>
-        <text class="completeness-caption">建议依据</text>
+    <view class="panel action-card {{section.key}} {{regenerating ? 'vm-shimmer' : ''}}"
+          wx:for="{{recommendationSections}}" wx:for-item="section" wx:key="key">
+      <view class="section-header">
+        <text class="section-order">{{section.order}}</text>
+        <text class="section-title">{{section.title}}</text>
+        <button wx:if="{{section.preview || section.items.length > 1}}" class="more" bindtap="toggleSection" data-key="{{section.key}}" hover-class="pressed">{{expanded[section.key] ? '收起 ▴' : '展开 ▾'}}</button>
+        <button class="related" data-key="{{section.key}}" bindtap="openRelated" hover-class="pressed">{{section.key === 'nutrition' ? '饮食记录' : '查看趋势'}} ›</button>
       </view>
-      <view class="completeness-list">
-        <view class="completeness-item {{item.available ? 'available' : ''}}" wx:for="{{dataCompleteness}}" wx:key="label">
-          <text>{{item.label}}</text><text>{{item.value}}</text>
+      <block wx:for="{{section.items}}" wx:for-item="advice" wx:key="index">
+        <view wx:if="{{!index || expanded[section.key]}}" class="advice" user-select>
+          <text wx:if="{{advice.label}}" class="strong">{{advice.label}}　</text>{{!index && section.preview && !expanded[section.key] ? section.preview : advice.text}}
+        </view>
+      </block>
+    </view>
+
+    <view class="panel knowledge" wx:if="{{knowledgeSections.length}}">
+      <text class="section-title">健康知识</text>
+      <view wx:for="{{knowledgeSections}}" wx:for-item="section" wx:key="index">
+        <text class="knowledge-title">{{section.title}}</text>
+        <view class="advice" wx:for="{{section.items}}" wx:key="index">
+          <text class="strong" wx:if="{{item.label}}">{{item.label}}　</text>{{item.text}}
         </view>
       </view>
     </view>
 
-    <view class="empty-state glass-card" wx:if="{{loadError}}">
-      <text class="empty-icon">!</text>
-      <text class="empty-title">AI 建议暂时没加载出来</text>
-      <text class="empty-desc">{{loadError}}</text>
-      <view class="refresh-btn" bindtap="retryLoad">
-        <text class="btn-text">重新加载</text>
-        <view class="btn-shine"></view>
+    <view class="panel chat-card">
+      <text class="section-title">AI 快速追问</text>
+      <view class="prompts">
+        <button wx:for="{{quickPrompts}}" wx:key="*this" class="prompt" data-prompt="{{item}}" bindtap="sendChat" hover-class="pressed" disabled="{{chatSending}}">{{item}}</button>
       </view>
-    </view>
-
-    <!-- 一句话总结 - 突出显示 -->
-    <view class="summary-hero glass-card card-animate" wx:if="{{summary}}" style="--delay: 0.1s">
-      <view class="summary-icon-wrap">
-        <text class="summary-icon">✦</text>
-      </view>
-      <text class="summary-text">{{summary}}</text>
-    </view>
-
-    <!-- 饮食、恢复、活动建议：沿用线上卡片视觉 -->
-    <view
-      class="insight-card glass-card advice-theme card-animate"
-      wx:for="{{recommendationSections}}"
-      wx:for-item="section"
-      wx:key="key"
-      style="--delay: {{0.15 + index * 0.08}}s"
-    >
-      <view class="card-header">
-        <view class="card-icon-wrap advice-icon">
-          <text class="card-emoji">{{section.key === 'nutrition' ? '🥗' : section.key === 'recovery' ? '🌙' : '🏃'}}</text>
-        </view>
-        <view class="card-title-group">
-          <text class="card-title">{{section.title}}</text>
-          <text class="card-subtitle">{{section.subtitle}}</text>
-        </view>
-      </view>
-      <view class="card-content">
-        <view class="advice-item" wx:for="{{section.items}}" wx:for-item="advice" wx:key="index">
-          <view class="advice-number">{{index + 1}}</view>
-          <view class="advice-body">
-            <text class="advice-label" wx:if="{{advice.label}}">{{advice.label}}</text>
-            <text class="advice-text">{{advice.text}}</text>
+      <view wx:for="{{chatMessages}}" wx:for-item="message" wx:key="index" class="bubble {{message.role}}">
+        <text wx:if="{{message.role === 'user'}}" user-select>{{message.content}}</text>
+        <block wx:else>
+          <view class="reply-line {{line.heading ? 'strong' : ''}}" wx:for="{{message.lines}}" wx:for-item="line" wx:key="index">
+            <text user-select wx:for="{{line.parts}}" wx:key="index" class="{{item.bold ? 'strong' : ''}}">{{item.text}}</text>
           </view>
-        </view>
+        </block>
+      </view>
+      <view wx:if="{{chatSending}}" class="bubble assistant typing" aria-label="AI 正在回复"><template is="typing"/></view>
+      <view class="refresh-notice" wx:if="{{chatError}}">
+        <text>{{chatError}}</text><button bindtap="retryChat">重试</button>
+      </view>
+      <view class="composer" id="chat-end">
+        <input wx:if="{{!chatSending}}" class="question" placeholder="输入你的问题" maxlength="500" confirm-type="send" bindinput="onChatInput" bindconfirm="sendChat" cursor-spacing="24"/>
+        <text wx:else class="question pending">正在回复…</text>
+        <button class="send" bindtap="sendChat" disabled="{{chatSending}}" hover-class="pressed">发送</button>
       </view>
     </view>
-
-    <!-- 健康知识点 -->
-    <view class="insight-card glass-card knowledge-theme card-animate" wx:if="{{knowledgeSections.length}}" style="--delay: 0.42s">
-      <view class="card-header">
-        <view class="card-icon-wrap knowledge-icon"><text class="card-emoji">🧠</text></view>
-        <view class="card-title-group">
-          <text class="card-title">健康知识点</text>
-          <text class="card-subtitle">Health Education</text>
-        </view>
-      </view>
-      <view class="card-content">
-        <view class="knowledge-section" wx:for="{{knowledgeSections}}" wx:for-item="section" wx:key="index">
-          <view class="section-header"><view class="section-dot"></view><text class="section-title">{{section.title}}</text></view>
-          <view class="knowledge-list">
-            <view class="knowledge-item" wx:for="{{section.items}}" wx:for-item="point" wx:key="index">
-              <text class="knowledge-label" wx:if="{{point.label}}">{{point.label}}</text>
-              <text class="knowledge-text">{{point.text}}</text>
-            </view>
-          </view>
-        </view>
-      </view>
-    </view>
-
-    <!-- 空状态 -->
-    <view class="empty-state glass-card" wx:if="{{!loadError && !recommendationSections.length && !knowledgeSections.length}}">
-      <view class="empty-mark"><text>AI</text></view>
-      <text class="empty-title">暂无AI建议</text>
-      <text class="empty-desc">后端AI服务准备中...</text>
-      <view class="refresh-btn" bindtap="loadData">
-        <text class="btn-text">刷新</text>
-        <view class="btn-shine"></view>
-      </view>
-    </view>
-
-    <view class="refresh-btn {{regenerating ? 'is-busy' : ''}}" bindtap="regenerate" aria-disabled="{{regenerating}}">
-      <text class="btn-text">{{regenerating ? '正在重新生成…' : '重新生成今日建议'}}</text>
-      <view class="btn-shine"></view>
-    </view>
-
-    <!-- 底部留白 -->
-    <view class="bottom-spacer"></view>
   </view>
 </view>

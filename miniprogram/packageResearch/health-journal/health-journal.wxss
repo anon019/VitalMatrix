@@ -1,0 +1,8 @@
+@import "../research.wxss";
+.journal-record { padding: 24rpx 0; border-bottom: 1rpx solid var(--vm-line); }
+.journal-times { display: flex; align-items: center; gap: 20rpx; }
+.journal-times picker { flex: 1; min-width: 0; }
+.journal-times picker:last-child { flex: 0 0 38%; }
+.research-input, .research-picker { padding: 20rpx; }
+.research-textarea { height: 144rpx; min-height: 144rpx; }
+.research-field { margin: 18rpx 0; }

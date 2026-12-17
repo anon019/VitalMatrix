@@ -3,125 +3,73 @@
 /* ========== 通用样式 ========== */
 .container {
   padding: 0 24rpx 40rpx;
-  background-color: #F5F5F5;
+  background-color: var(--vm-bg, #EEF3F1);
   min-height: 100vh;
 }
 
-/* 新加载状态 */
-.loading-state {
+/* 高保真趋势骨架屏 */
+.trends-skeleton-wrap {
+  padding-top: 8rpx;
+}
+
+.trends-skeleton-card {
+  background: var(--vm-surface, #FFFFFF);
+  border: 1rpx solid var(--vm-line, rgba(31, 67, 49, 0.10));
+  border-radius: 24rpx;
+  padding: 30rpx;
+  margin-bottom: 20rpx;
+}
+
+.sk-head {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
-  height: 50vh;
-  gap: 32rpx;
+  margin-bottom: 28rpx;
 }
 
-.loading-spinner {
-  position: relative;
-  width: 80rpx;
-  height: 80rpx;
+.sk-title {
+  width: 210rpx;
+  height: 30rpx;
+  border-radius: 10rpx;
+  background: #E2EAE6;
 }
 
-.spinner-ring {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  border: 4rpx solid transparent;
-  animation: spin 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+.sk-badge {
+  width: 96rpx;
+  height: 26rpx;
+  border-radius: 12rpx;
+  background: #EAF0ED;
 }
 
-.spinner-ring:nth-child(1) {
-  border-top-color: #2E7D32;
-  animation-delay: -0.45s;
+.sk-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14rpx;
+  height: 180rpx;
 }
 
-.spinner-ring:nth-child(2) {
-  border-top-color: #43A047;
-  animation-delay: -0.3s;
+.sk-bar {
+  flex: 1;
+  height: 62%;
+  border-radius: 8rpx 8rpx 0 0;
+  background: #E7EFEA;
 }
 
-.spinner-ring:nth-child(3) {
-  border-top-color: #66BB6A;
-  animation-delay: -0.15s;
-}
-
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.loading-text {
-  font-size: 28rpx;
-  color: #666;
-  font-weight: 500;
-}
+.sk-bar:nth-child(2n) { height: 84%; }
+.sk-bar:nth-child(3n) { height: 48%; }
 
 /* 内容区域 */
 .content-area {
   padding-top: 8rpx;
 }
 
-/* ========== 新英雄区头部 ========== */
+/* ========== 统一深林绿现代头部 ========== */
 .trends-hero {
   position: relative;
-  padding: 80rpx 32rpx 48rpx;
-  margin: 0 -24rpx 24rpx;
-  background: linear-gradient(135deg, #2E7D32 0%, #388E3C 50%, #43A047 100%);
-  border-radius: 0 0 48rpx 48rpx;
+  margin: 0 -24rpx 20rpx;
+  background: #12372B;
   overflow: hidden;
-}
-
-/* 装饰性背景元素 */
-.hero-decoration {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  pointer-events: none;
-}
-
-.deco-circle {
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.circle-1 {
-  width: 200rpx;
-  height: 200rpx;
-  top: -60rpx;
-  right: -40rpx;
-}
-
-.circle-2 {
-  width: 120rpx;
-  height: 120rpx;
-  top: 100rpx;
-  right: 80rpx;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.deco-line {
-  position: absolute;
-  background: rgba(255, 255, 255, 0.1);
-  transform: rotate(-15deg);
-}
-
-.line-1 {
-  width: 2rpx;
-  height: 160rpx;
-  top: 20rpx;
-  left: 25%;
-}
-
-.line-2 {
-  width: 2rpx;
-  height: 100rpx;
-  top: 60rpx;
-  left: 35%;
 }
 
 /* 头部内容 */
@@ -133,43 +81,63 @@
 .hero-title-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16rpx;
-  margin-bottom: 8rpx;
+  margin-bottom: 12rpx;
 }
 
 .hero-title {
-  font-size: 56rpx;
-  font-weight: 700;
-  color: #FFFFFF;
-  letter-spacing: 2rpx;
+  font-weight: 740;
+  color: #F8FCF9;
 }
 
-.hero-badge {
+.day-range-switcher {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 8rpx 20rpx;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 24rpx;
-  font-size: 24rpx;
+  padding: 6rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1rpx solid rgba(255, 255, 255, 0.14);
+}
+
+.day-range-pill {
+  padding: 14rpx 21rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
   font-weight: 600;
-  color: #FFFFFF;
-  backdrop-filter: blur(10rpx);
+  color: rgba(235, 245, 240, 0.78);
+}
+
+.day-range-pill.active {
+  background: #FFFFFF;
+  color: #12372B;
+}
+
+.hero-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
 }
 
 .hero-date {
-  font-size: 28rpx;
-  color: rgba(255, 255, 255, 0.8);
-  margin-top: 4rpx;
+  font-size: 24rpx;
+  color: rgba(226, 240, 231, 0.72);
+}
+
+.selected-bar-chip {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: #E8F4EC;
+  color: #185A35;
+  font-size: 21rpx;
+  font-weight: 600;
 }
 
 .trend-index {
   margin: 0 0 16rpx;
   padding: 22rpx 0 18rpx;
   border: 1rpx solid rgba(46, 125, 50, 0.1);
-  border-radius: 26rpx;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 8rpx 24rpx rgba(38, 50, 56, 0.05);
 }
 
 .trend-index-heading {
@@ -185,30 +153,26 @@
   font-weight: 700;
 }
 
-.trend-index-hint {
-  color: #90A4AE;
-  font-size: 20rpx;
-}
-
 .trend-index-scroll {
   width: 100%;
   white-space: nowrap;
 }
 
 .trend-index-list {
-  display: inline-flex;
-  gap: 12rpx;
-  padding: 0 22rpx;
+  display: flex;
+  gap: 10rpx;
+  padding: 0 18rpx;
 }
 
 .trend-index-item {
   display: inline-flex;
   align-items: center;
   gap: 8rpx;
-  min-width: 92rpx;
-  padding: 13rpx 18rpx;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  padding: 14rpx 0;
   border-radius: 999rpx;
-  background: #F3F7F4;
   color: #385849;
   font-size: 23rpx;
   font-weight: 600;
@@ -225,14 +189,9 @@
 }
 
 /* ========== 分组区块样式 ========== */
-.section-group {
-  margin-bottom: 32rpx;
-}
-
 .section-header {
   display: flex;
   align-items: center;
-  padding: 24rpx 8rpx 16rpx;
   gap: 16rpx;
 }
 
@@ -265,9 +224,6 @@
 }
 
 /* 健康指标 - 粉红心脏主题 */
-.health-icon {
-  background: linear-gradient(135deg, #FCE4EC 0%, #F8BBD9 100%);
-}
 
 .section-title-group {
   display: flex;
@@ -275,15 +231,8 @@
   gap: 2rpx;
 }
 
-.section-title {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #1a1a1a;
-}
-
 .section-subtitle {
   font-size: 22rpx;
-  color: #999;
   font-weight: 400;
 }
 
@@ -299,25 +248,6 @@
 
 .trend-card {
   background-color: #FFFFFF;
-}
-
-/* 卡片入场动画 */
-.card-animate {
-  animation: cardSlideIn 0.5s ease-out forwards;
-  animation-delay: var(--card-delay, 0s);
-  opacity: 0;
-  transform: translateY(20rpx);
-}
-
-@keyframes cardSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(20rpx);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 /* ========== 卡片头部 ========== */
@@ -354,23 +284,6 @@
   color: #1a1a1a;
 }
 
-/* 品牌标签 */
-.brand-tag {
-  font-size: 22rpx;
-  font-weight: 600;
-  padding: 6rpx 16rpx;
-  border-radius: 8rpx;
-  color: #FFFFFF;
-}
-
-.brand-tag.polar {
-  background-color: #E60000;
-}
-
-.brand-tag.oura {
-  background-color: #2F4A73;
-}
-
 /* ========== 图表容器 ========== */
 .chart-container {
   position: relative;
@@ -378,7 +291,6 @@
   padding-top: 40rpx;
 }
 
-/* 均值虚线 - 横跨整个图表 */
 /* 50%参考线 */
 .reference-line {
   position: absolute;
@@ -404,7 +316,6 @@
   left: 5%;
   font-size: 20rpx;
   font-weight: 600;
-  color: #F57C00;
   z-index: 11;
   white-space: nowrap;
 }
@@ -488,7 +399,6 @@
   flex-shrink: 0;
 }
 
-/* 午睡加分颜色 - 各卡片浅色版本 */
 /* 睡眠评分叠加：浅靛蓝色（基于sleep-blue #5C6BC0） */
 .bar-boost.sleep-score-boost {
   background: linear-gradient(180deg, #C5CAE9 0%, #9FA8DA 100%);
@@ -514,7 +424,6 @@
   background: linear-gradient(180deg, #FFE082 0%, #FFD54F 100%);
 }
 
-/* 叠加柱状图中的数值显示 */
 /* 基础部分数值（主睡眠、主时长等） */
 .bar-base .base-value {
   display: block;
@@ -541,18 +450,6 @@
   line-height: 1.2;
 }
 
-/* 空数据的叠加柱体 */
-.stacked-bar.empty-bar {
-  min-height: 30rpx;
-  height: 30rpx !important;
-  background: rgba(200, 200, 200, 0.3);
-}
-
-.stacked-bar.empty-bar .base-value {
-  color: rgba(100, 100, 100, 0.6);
-  font-weight: 400;
-}
-
 /* 叠加柱状图中基础部分的颜色 */
 .bar-base.sleep-blue {
   background: linear-gradient(180deg, #7986CB 0%, #5C6BC0 100%);
@@ -576,70 +473,6 @@
   background: linear-gradient(180deg, #B39DDB 0%, #9575CD 100%);
 }
 
-/* 空数据柱体样式 - 基础 */
-.bar.empty-bar {
-  min-height: 30rpx;
-  height: 30rpx !important;
-}
-
-.bar.empty-bar .bar-value {
-  color: rgba(255, 255, 255, 0.6);
-  font-weight: 400;
-}
-
-/* 空数据柱体 - 各颜色浅色版本 */
-.bar.orange.empty-bar {
-  background: rgba(255, 153, 68, 0.3) !important;
-}
-
-.bar.blue.empty-bar {
-  background: rgba(74, 159, 217, 0.3) !important;
-}
-
-.bar.yellow.empty-bar {
-  background: rgba(255, 170, 51, 0.3) !important;
-}
-
-.bar.sleep-blue.empty-bar {
-  background: rgba(92, 107, 192, 0.3) !important;
-}
-
-.bar.sleep-light.empty-bar {
-  background: rgba(100, 181, 246, 0.3) !important;
-}
-
-.bar.deep-blue.empty-bar {
-  background: rgba(57, 73, 171, 0.3) !important;
-}
-
-.bar.violet.empty-bar {
-  background: rgba(149, 117, 205, 0.3) !important;
-}
-
-.bar.amber.empty-bar {
-  background: rgba(255, 179, 0, 0.3) !important;
-}
-
-.bar.teal.empty-bar {
-  background: rgba(38, 166, 154, 0.3) !important;
-}
-
-.bar.gray.empty-bar {
-  background: rgba(117, 117, 117, 0.3) !important;
-}
-
-.bar.purple.empty-bar {
-  background: rgba(123, 31, 162, 0.3) !important;
-}
-
-.bar.stress-orange.empty-bar {
-  background: rgba(230, 74, 25, 0.3) !important;
-}
-
-.bar.green.empty-bar {
-  background: rgba(76, 175, 80, 0.3) !important;
-}
-
 .bar-value {
   font-size: 20rpx;
   color: #FFFFFF;
@@ -649,12 +482,10 @@
 
 .bar-label {
   font-size: 26rpx;
-  color: #666666;
   margin-top: 12rpx;
   text-align: center;
 }
 
-/* ========== 柱状图颜色 ========== */
 /* 橙色 - 脂肪燃烧, Zone2时长 */
 .bar.orange {
   background: linear-gradient(180deg, #FFBB77 0%, #FF9944 100%);
@@ -710,16 +541,6 @@
   background: linear-gradient(180deg, #E57373 0%, #D32F2F 100%);
 }
 
-/* 呼吸紊乱黄色 */
-.bar.breathing-yellow {
-  background: linear-gradient(180deg, #FFD54F 0%, #FFAB40 100%);
-}
-
-/* 紫色 - 压力时间（已弃用，保留兼容） */
-.bar.purple {
-  background: linear-gradient(180deg, #B39DDB 0%, #7B1FA2 100%);
-}
-
 /* 橙红色 - 压力时间（新） */
 .bar.stress-orange {
   background: linear-gradient(180deg, #FFAB91 0%, #E64A19 100%);
@@ -732,56 +553,8 @@
 
 /* ========== 空状态 ========== */
 .empty {
-  padding: 60rpx 0;
   text-align: center;
-  color: #999;
   font-size: 28rpx;
-}
-
-/* ========== 核心/控制指标标签 - 优雅柔和设计 ========== */
-/* 核心指标标签 - 柔和渐变，呼吸感 */
-.key-metric-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 6rpx 14rpx;
-  margin-left: 12rpx;
-  background: rgba(46, 125, 50, 0.08);
-  border-radius: 20rpx;
-  font-size: 18rpx;
-  font-weight: 500;
-  color: #43A047;
-  letter-spacing: 1rpx;
-}
-
-/* 控制指标标签 - 低饱和度橙调 */
-.control-metric-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 6rpx 14rpx;
-  margin-left: 12rpx;
-  background: rgba(255, 152, 0, 0.08);
-  border-radius: 20rpx;
-  font-size: 18rpx;
-  font-weight: 500;
-  color: #FB8C00;
-  letter-spacing: 1rpx;
-}
-
-/* 高亮卡片样式 - 微妙的左侧装饰线 */
-.highlight-card {
-  position: relative;
-  border-left: 3rpx solid rgba(46, 125, 50, 0.4);
-}
-
-.highlight-card::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 32rpx;
-  bottom: 32rpx;
-  width: 3rpx;
-  background: linear-gradient(180deg, transparent, rgba(46, 125, 50, 0.6), transparent);
-  border-radius: 2rpx;
 }
 
 /* HRV 心率变异性 - 品红色 */
@@ -789,35 +562,9 @@
   background: linear-gradient(180deg, #F48FB1 0%, #EC407A 100%);
 }
 
-.bar.hrv-magenta.empty-bar {
-  background: rgba(236, 64, 122, 0.3) !important;
-}
-
-/* 静息心率 - 深红色 */
-.bar.rhr-red {
-  background: linear-gradient(180deg, #EF9A9A 0%, #E53935 100%);
-}
-
-.bar.rhr-red.empty-bar {
-  background: rgba(229, 57, 53, 0.3) !important;
-}
-
-/* 血氧 - 红色（与主题一致） */
-.bar.spo2-red {
-  background: linear-gradient(180deg, #EF9A9A 0%, #D32F2F 100%);
-}
-
-.bar.spo2-red.empty-bar {
-  background: rgba(211, 47, 47, 0.3) !important;
-}
-
 /* 呼吸频率 - 青色 */
 .bar.breath-cyan {
   background: linear-gradient(180deg, #80DEEA 0%, #00ACC1 100%);
-}
-
-.bar.breath-cyan.empty-bar {
-  background: rgba(0, 172, 193, 0.3) !important;
 }
 
 /* ========== 底部留白 ========== */
@@ -827,43 +574,61 @@
 
 .nutrition-trend-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16rpx;
 }
+
+.nutrition-toggle {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 18rpx 10rpx;
+  color: #185A35;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.nutrition-options {
+  display: flex;
+  gap: 8rpx;
+  margin-bottom: 14rpx;
+}
+
+.nutrition-option {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  padding: 14rpx 0;
+  border-radius: 18rpx;
+  background: #FFF;
+  border: 1rpx solid #D9E4DE;
+  color: #456254;
+  font-size: 22rpx;
+}
+
+.nutrition-option.selected {
+  background: #18533E;
+  border-color: #18533E;
+  color: white;
+}
+
+.option-value {
+  margin-top: 6rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.option-unit { font-size: 20rpx; }
+.point-pressed { background: #DDEDE4; border-radius: 10rpx; }
 
 .nutrition-trend-card {
   --nutrition-accent: #3D755D;
   --nutrition-accent-top: #76A88F;
-  padding: 24rpx;
   border-radius: 22rpx;
   background: #FFFFFF;
   border: 1rpx solid rgba(46, 125, 50, 0.12);
   box-shadow: 0 8rpx 24rpx rgba(38, 50, 56, 0.05);
-}
-
-.nutrition-tone-calories {
-  --nutrition-accent: #C96B2C;
-  --nutrition-accent-top: #E6A269;
-}
-
-.nutrition-tone-protein {
-  --nutrition-accent: #786595;
-  --nutrition-accent-top: #A393BC;
-}
-
-.nutrition-tone-carbs {
-  --nutrition-accent: #B38732;
-  --nutrition-accent-top: #D7B86A;
-}
-
-.nutrition-tone-fat {
-  --nutrition-accent: #4D8668;
-  --nutrition-accent-top: #82B497;
-}
-
-.nutrition-tone-meals {
-  --nutrition-accent: #527180;
-  --nutrition-accent-top: #88A2AD;
 }
 
 .nutrition-trend-head {
@@ -906,7 +671,7 @@
 .nutrition-average-label {
   display: block;
   margin-bottom: 2rpx;
-  color: #89958F;
+  color: #5C7167;
   font-size: 18rpx;
 }
 
@@ -954,9 +719,7 @@
 
 .nutrition-series {
   display: flex;
-  position: absolute;
-  inset: 12rpx 6rpx 8rpx;
-  z-index: 2;
+  height: 100%;
   align-items: flex-end;
   gap: 4rpx;
 }
@@ -969,7 +732,9 @@
   font-size: 17rpx;
 }
 
-.nutrition-series-item > text {
+.nutrition-point-value,
+.nutrition-point-day,
+.nutrition-point-date {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1000,8 +765,6 @@
   border-radius: 8rpx 8rpx 3rpx 3rpx;
   background: linear-gradient(180deg, var(--nutrition-accent-top) 0%, var(--nutrition-accent) 100%);
   box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.30);
-  transform-origin: 50% 100%;
-  animation: nutrition-bar-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .nutrition-empty-mark {
@@ -1018,8 +781,8 @@
 
 .nutrition-point-date {
   margin-top: 1rpx;
-  color: #9AA6A0;
-  font-size: 15rpx;
+  color: #687B71;
+  font-size: 17rpx;
 }
 
 .nutrition-series-item.is-empty .nutrition-point-value,
@@ -1028,36 +791,13 @@
   color: #9EAAA4;
 }
 
-@keyframes nutrition-bar-rise {
-  from {
-    opacity: 0.35;
-    transform: scaleY(0.08);
-  }
-  to {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-}
-
-/* 饮食趋势保持单列，其他运动、睡眠、活动与恢复趋势恢复连续展示。 */
-.nutrition-trend-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card-animate,
-  .spinner-ring {
-    animation: none;
-  }
-}
-
 /* 0.3.6：长趋势页的导航、组间节奏与图表可读性 */
 .container {
   background: var(--vm-bg, #EEF3F1);
 }
 
 .trends-hero {
-  padding: 64rpx 32rpx 42rpx;
+  padding: 36rpx 32rpx 30rpx;
   border-radius: 0 0 34rpx 34rpx;
   background: linear-gradient(135deg, #1E573F 0%, #2F7655 100%);
 }
@@ -1067,16 +807,10 @@
   letter-spacing: 0;
 }
 
-.hero-badge {
-  border: 1rpx solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: none;
-}
-
 .trend-index {
   position: sticky;
   top: 0;
-  z-index: 6;
+  z-index: 20;
   margin-bottom: 24rpx;
   border-color: #D8E4DE;
   border-radius: 22rpx;
@@ -1111,7 +845,7 @@
 }
 
 .section-subtitle {
-  color: #839189;
+  color: #596F64;
 }
 
 .trend-card,
@@ -1185,12 +919,6 @@
   border-top: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .nutrition-bar-fill {
-    animation: none;
-  }
-}
-
 .empty {
   margin: 0;
   padding: 52rpx 20rpx;
@@ -1198,4 +926,57 @@
   border-radius: 20rpx;
   background: #F7F9F8;
   color: #84938D;
+}
+
+/* 14天 / 30天宽周期横向滚动适配，避免柱条过细难以点击 */
+.bar-missing { color: #788D82; font-size: 23rpx; }
+.nutrition-scroll { position: absolute; inset: 12rpx 6rpx 8rpx; z-index: 2; }
+/* 仅让滚动容器从右边开始。柱子、读数和日期仍按时间从左到右排列。 */
+.is-wide-range .chart-scroll,
+.is-wide-range .nutrition-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  direction: rtl;
+}
+.is-wide-range .chart-bars,
+.is-wide-range .nutrition-series {
+  direction: ltr;
+  width: max-content;
+  min-width: 100%;
+  justify-content: flex-start;
+  gap: 10rpx;
+  padding-bottom: 8rpx;
+}
+
+.is-wide-range .bar-item {
+  flex: 0 0 66rpx;
+  min-width: 66rpx;
+}
+
+.is-wide-range .nutrition-series { box-sizing: border-box; padding-bottom: 6rpx; }
+
+.is-wide-range .nutrition-series-item {
+  flex: 0 0 64rpx;
+  min-width: 64rpx;
+}
+
+.hero-hint { color: #D3E8DA; font-size: 22rpx; }
+.chart-placeholder { background: #F2F6F4; height: 300rpx; }
+.trend-index-hint { color: #64766F; font-size: 22rpx; }
+.is-wide-range .bar-label { font-size: 19rpx; }
+.is-wide-range .chart-scroll { margin-left: 76rpx; }
+.is-wide-range .avg-item { display: none; }
+.is-wide-range .avg-value-label { left: 38rpx; }
+
+.bar-item.is-selected,
+.nutrition-series-item.is-selected {
+  background-color: #E2F1E9;
+  border-radius: 12rpx;
+  box-shadow: inset 0 -4rpx #1F6E56;
+}
+.bar-item.is-selected .bar-label,
+.nutrition-series-item.is-selected .nutrition-point-date,
+.nutrition-series-item.is-selected .nutrition-point-day {
+  color: #185A43;
+  font-weight: 700;
 }

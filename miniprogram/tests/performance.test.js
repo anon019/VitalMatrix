@@ -110,10 +110,16 @@ async function testRefreshFailure() {
   const page = createPage()
   storage.nutritionLastRefresh = 123
   page._hasLoadedOnce = true
+  const count = calls.length
   const refresh = page.loadData({ silent: true })
   await tick()
-  const pending = calls.slice(-3)
+  const pending = calls.slice(count)
+  assert.equal(pending.length, 2)
   pending.forEach(call => call.fail({ errMsg: 'network offline' }))
+  await tick()
+  assert.equal(calls.length, count + 3)
+  assert.ok(calls.at(-1).url.endsWith('/meals'))
+  calls.at(-1).fail({ errMsg: 'network offline' })
   await refresh
   assert.deepEqual(page.data.meals, [{ id: 'one' }], 'failed refresh preserves last successful view')
   assert.equal(storage.nutritionLastRefresh, 123, 'failure is never marked fresh')
